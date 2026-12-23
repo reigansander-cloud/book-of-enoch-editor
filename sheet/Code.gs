@@ -10,6 +10,7 @@
  * GET  ?key=K                    every page: headers and rows as shown, and rev, a number that grows with every change
  * GET  ?key=K&rev=1              only rev
  * POST {key, fill:[page…]}       builds the coloured pages of a new sheet; a page that already has rows is left alone
+ * POST {key, columns:[{tab, rename:{old: new}, add:[header…], key:header, set:{header:{row's key: text}}}]}   whole columns at once
  * POST {key, edits:[{tab, row, match:{column, value}, values:{header: text}}]}   row 0 adds a row
  */
 var PAGES = ['Cards', 'Other cards', 'Obstructions', 'Pages', 'Discoveries', 'Special pages', 'Doctrines', 'Words', 'Characters', 'Settings'];
@@ -43,7 +44,7 @@ function doGet(e) {
 function doPost(e) {
   var body; try { body = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'Could not read what the editor sent.' }); } if (String(body.key || '') !== key_()) return out_({ ok: false, error: 'That key is wrong.' });
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (body.fill) { var said = body.fill.map(function (p, i) { return fill_(ss, p, i); }); rev_(true); return out_({ ok: true, said: said }); } var res = (body.edits || []).map(function (d) { try { return apply_(ss, d); } catch (x) { return { ok: false, tab: d.tab, ref: d.ref, error: String(x.message || x) }; } }); SpreadsheetApp.flush(); return out_({ ok: true, results: res, rev: rev_(true) }); } finally { lock.releaseLock(); }
+  try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (body.fill) { var said = body.fill.map(function (p, i) { return fill_(ss, p, i); }); rev_(true); return out_({ ok: true, said: said }); } if (body.columns) { var did = body.columns.map(function (d) { return columns_(ss, d); }); rev_(true); return out_({ ok: true, said: did }); } var res = (body.edits || []).map(function (d) { try { return apply_(ss, d); } catch (x) { return { ok: false, tab: d.tab, ref: d.ref, error: String(x.message || x) }; } }); SpreadsheetApp.flush(); return out_({ ok: true, results: res, rev: rev_(true) }); } finally { lock.releaseLock(); }
 }
 function fill_(ss, p, i) {
   if (PAGES.indexOf(p.name) < 0) return p.name + ': not one of this sheet’s pages'; var sh = ss.getSheetByName(p.name), blank = ss.getSheets()[0]; if (!sh) { if (i === 0 && blank.getLastRow() === 0) { sh = blank; sh.setName(p.name); } else sh = ss.insertSheet(p.name, i); } if (sh.getLastRow() > 1) return p.name + ': already has rows, left alone';
@@ -53,6 +54,18 @@ function fill_(ss, p, i) {
   Object.keys(p.lists).forEach(function (h) { sh.getRange(2, p.headers.indexOf(h) + 1, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(p.lists[h], true).setAllowInvalid(true).build()); });
   var st = sh.getRange(2, p.headers.indexOf('Status') + 1, sh.getMaxRows() - 1, 1); sh.setConditionalFormatRules([['Good', '#c6e3cb', '#1f5b33'], ['Update', '#fbe3a6', '#7a5200'], ['Delete', '#f3b9b2', '#8a1f17'], ['Idea', '#dcd0f0', '#4a2f86']].map(function (r) { return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(r[0]).setBackground(r[1]).setFontColor(r[2]).setBold(true).setRanges([st]).build(); }));
   return p.name + ': ' + p.rows.length + ' rows';
+}
+/** Rename or add headers, and write whole columns: far quicker than row by row. Only the cells named are changed. */
+function columns_(ss, d) {
+  if (PAGES.indexOf(d.tab) < 0) throw new Error('The editor can’t change that page.'); var sh = ss.getSheetByName(d.tab), n = 0, heads = function () { return sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0]; };
+  Object.keys(d.rename || {}).forEach(function (h) { var c = heads().indexOf(h) + 1; if (c) sh.getRange(1, c).setValue(d.rename[h]); });
+  (d.add || []).forEach(function (h) { var l = heads(); if (l.indexOf(h) >= 0) return; var c = l.indexOf('Status') + 1; sh.insertColumnBefore(c); sh.getRange(1, c - 1, sh.getMaxRows(), 1).copyTo(sh.getRange(1, c), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); sh.getRange(1, c).setValue(h); });
+  var l = heads(), k = l.indexOf(d.key) + 1, rows = sh.getLastRow() - 1; if (!k || rows < 1) return d.tab + ': headers only'; var keys = sh.getRange(2, k, rows, 1).getDisplayValues();
+  Object.keys(d.set || {}).forEach(function (h) {
+    var c = l.indexOf(h) + 1; if (!c) throw new Error(d.tab + ' has no column ' + h); var rg = sh.getRange(2, c, rows, 1), v = rg.getValues(), to = d.set[h];
+    for (var i = 0; i < rows; i++) { var id = String(keys[i][0]).trim(); if (Object.prototype.hasOwnProperty.call(to, id)) { var s = String(to[id]); v[i][0] = /^-?\d{1,9}$/.test(s) ? Number(s) : s; n++; } } rg.setValues(v);
+  });
+  return d.tab + ': ' + n + ' cells';
 }
 function apply_(ss, d) {
   if (PAGES.indexOf(d.tab) < 0) throw new Error('The editor can’t change that page.'); var sh = ss.getSheetByName(d.tab); if (!sh) throw new Error('There is no ' + d.tab + ' page.');

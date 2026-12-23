@@ -21,7 +21,7 @@ function isVision(rec) {
 const KIND_RULES = {
   obs: ['It lies on a space and counts below 0. Bringing it to 0, or clearing it, opens the space.', 'It does nothing by itself, and never moves unless a card moves it.'],
   page: ['Each threshold you reach, and each row or column you fill, draws a card.', 'The page is sealed once it has all the Revelation it needs. Hidden discovery spaces come on top of the ones named here (see Settings).'],
-  disc: ['It happens once, when an inscription is placed on its space.', 'Multiplier changes what a card there costs in Ink: ×0.5 is half, ×2 is double. Added is Ink on top of that.'],
+  disc: ['It happens once, when an inscription is placed on its space.', 'Multiplier changes what a card there costs in Ink: ×2 is double. Added is Ink on top of that. Ink it gives comes back to whoever plays there.'],
   special: ['After a page you are offered some of these and take one, or none.'],
   doctrine: ['Once taken, it lasts for the whole run.'],
   word: ['Shown in the pop-up of every card whose text has this word, written with the same capital.'],
@@ -40,7 +40,7 @@ function clarifyBox(rec) {
     if (/if there is nothing to act on/i.test(text)) li('Its fallback happens at most once a page.');
     wordsIn(text, true).filter(([w]) => w !== 'Invoke').forEach(([w, m]) => li(`<b>${esc(w)}</b> — ${esc(m)}`));
     if (+val(rec, 'Prowess') > 0 && id.startsWith('C-')) li(`<b>Prowess ${esc(val(rec, 'Prowess'))}</b> — it may Invoke to weaken an obstruction in its row or column by that much.`);
-    if (+val(rec, 'Armor') > 0) li(`<b>Armor ${esc(val(rec, 'Armor'))}</b> — takes that much defacement first.`);
+    if (+val(rec, 'Calligraphy') > 0) li(`<b>Calligraphy ${esc(val(rec, 'Calligraphy'))}</b> — a card played diagonally next to it gains that much Revelation. It is not used up.`);
     if (+val(rec, 'Lasts') > 0) li(`<b>Lasts ${esc(val(rec, 'Lasts'))}</b> — it leaves the page after that many placements.`);
     if (+val(rec, 'Provision') > 0) li('<b>Provision</b> is only a number some cards look for. It is not a cost.');
     if (SET.made.has(id)) li('The rules themselves make this card, so it can\'t be taken out.');

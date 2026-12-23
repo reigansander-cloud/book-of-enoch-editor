@@ -181,6 +181,8 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 /* the pop-up beside it */
 .tip { width: 330px; background: #e9dcc0; color: #2a2422; font: 500 18px/1.32 var(--serif); padding: 16px 18px; border: 4px solid #15100e; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
 .tip h3 { font: 25px/1.1 var(--title); margin: 0 0 3px; } .tip .soft { color: #7c5638; font-size: 16px; } .tip .stats { margin: 4px 0 10px; font-size: 19px; display: flex; gap: 20px; }
+.tips { display: grid; gap: 6px; } .tip .top { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid rgba(42,36,34,.35); padding-bottom: 9px; margin-bottom: 9px; } .tip .rev { font: 72px/.9 var(--title); min-width: 44px; text-align: center; } .tip .hand-of { color: #863e42; font: 18px/1.1 var(--title); }
+.tip .cost { font: 40px/1 var(--title); display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; } .tip .cost img { height: 44px; } .tip.small { background: #d9bd8c; border-width: 3px; padding: 6px 12px 11px; }
 .tip .say { white-space: pre-wrap; } .tip .w { margin-top: 7px; font-size: 15.5px; line-height: 1.25; } .tip .w b { color: #863e42; font-weight: 500; font-size: 17px; margin-right: 6px; } .tip hr { border: 0; border-top: 1px solid rgba(42,36,34,.25); margin: 11px 0 4px; }
 .sign { height: 1.2em; vertical-align: -.24em; margin: 0 1px; }
 .pair { display: flex; gap: 26px; align-items: flex-start; justify-content: center; flex-wrap: wrap; padding-top: 14px; }
@@ -193,6 +195,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .book .plate { width: 290px; display: block; margin: 0 auto; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 96px); gap: 9px; justify-content: center; background: #cdb98f; border: 4px solid #15100e; border-radius: 10px; padding: 14px; color: #2a2422; font-family: var(--serif); }
 .grid4 .c { width: 96px; height: 96px; border: 3px solid #2a2422; border-radius: 9px; display: grid; place-items: center; text-align: center; font: 22px/1.05 var(--title); position: relative; } .grid4 .c small { font-size: 12px; display: block; } .grid4 .c.sealed { background: repeating-linear-gradient(45deg, rgba(42,36,34,.45) 0 3px, transparent 3px 11px); }
+.grid4 .pool { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 9px; font: 40px/1 var(--title); } .grid4 .pool img { height: 42px; } .grid4 .gain { display: inline-flex; align-items: center; gap: 4px; } .grid4 .gain img { height: 24px; }
 .grid4 .o { width: 90px; height: 90px; } .grid4 .o .ecard { transform: scale(.5); } .grid4 .c > .o { position: absolute; left: 0; top: 0; }
 .tile h3 { font-weight: 400; font-size: 23px; line-height: 1.15; } .tile { width: 340px; font-size: 18px; line-height: 1.35; background: #e9dcc0; border: 4px solid #15100e; }
 .tile img.sign { width: auto; height: 1.2em; } .tile .big { font: 54px/1.1 var(--title); color: #863e42; }
