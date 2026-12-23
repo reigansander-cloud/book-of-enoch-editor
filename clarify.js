@@ -6,10 +6,10 @@ const E = window.ENOCH || { effects: {}, why: {}, reads: {}, broken: [], visions
 const SET = {}; ['broken', 'visions', 'stays', 'placed', 'offpage', 'made', 'specialPages'].forEach(k => { SET[k] = new Set(E[k]); });
 
 /** The keywords in a text, as the game's pop-up finds them (Glossary.In). */
-const EVERYDAY = ['Inscribed', 'Invoke', 'Illuminate', 'Weaken', 'Clear', 'Create', 'Enduring'];
+const EVERYDAY = ['Inscribed', 'Invoke', 'Illuminate', 'Scrape', 'Clear', 'Compose', 'Enduring'];
 function wordsIn(text, all) {
   let l = records('Words').map(r => [val(r, 'Word'), val(r, 'Meaning')]).filter(([w]) => w && (all || !EVERYDAY.includes(w)) && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', w === 'Paired row' || w === 'Ink fee' ? 'i' : '').test(text));
-  if (l.some(x => x[0] === 'Charges')) l = l.filter(x => x[0] !== 'Charge');
+  if (l.some(x => x[0] === 'Sparks')) l = l.filter(x => x[0] !== 'Spark');
   return l;
 }
 /** A Vision has no Revelation of its own, and something to do. For a card the game doesn't know yet, its numbers decide. */
@@ -39,7 +39,7 @@ function clarifyBox(rec) {
     if (/\bInvoke\b/.test(text)) li('<b>Invoke</b> — used by choice, once, from the placement after it lands (unless its text says otherwise). The card glows while it is ready, and turns on its side once used.');
     if (/No target:/.test(text)) li('Its fallback happens at most once a page.');
     wordsIn(text, true).filter(([w]) => w !== 'Invoke').forEach(([w, m]) => li(`<b>${esc(w)}</b> — ${esc(m)}`));
-    if (+val(rec, 'Prowess') > 0 && id.startsWith('C-')) li(`<b>Prowess ${esc(val(rec, 'Prowess'))}</b> — it may Invoke to weaken an obstruction in its row or column by that much.`);
+    if (+val(rec, 'Prowess') > 0 && id.startsWith('C-')) li(`<b>Edge ${esc(val(rec, 'Prowess'))}</b> — it may Invoke to scrape a blot in its row or column by that much.`);
     if (+val(rec, 'Calligraphy') > 0) li(`<b>Calligraphy ${esc(val(rec, 'Calligraphy'))}</b> — while all four spaces diagonally next to it are filled (the edge of the page counts as filled), it counts toward the card’s Revelation.`);
     if (+val(rec, 'Lasts') > 0) li(`<b>Lasts ${esc(val(rec, 'Lasts'))}</b> — it leaves the page after that many placements.`);
     if (SET.made.has(id)) li('The rules themselves make this card, so it can\'t be taken out.');

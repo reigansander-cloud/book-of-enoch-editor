@@ -7,8 +7,11 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 // ----- the words the game puts a sign for (Look.Signs) -----
 const SIGNS = [
   [/\b[Ii]nk\b/g, 'ink'], [/\bR(evelation|EVELATION)\b/g, 'revelation'],
-  [/\b([Ww]eaken(s|ed|ing)?|[Dd]efac(e|es|ed|ing|ement|ements)|[Mm]ar(s|red|ring)?)\b/g, 'mar'], [/\b([Ii]lluminat(e|es|ed|ing)|illumination)\b/g, 'illuminate'],
-  [/\bCoins?\b/g, 'coin'], [/\bProwess\b/g, 'prowess'], [/\bCalligraphy\b/g, 'calligraphy'], [/\bMist\b/g, 'mist'], [/\bDuration\b/g, 'duration'], [/\bRenewal\b/g, 'vitality'],
+  [/\b([Ss]crap(e|es|ed|ing)|[Dd]efac(e|es|ed|ing|ement|ements)|[Mm]ar(s|red|ring)?)\b/g, 'mar'], [/\b([Ii]lluminat(e|es|ed|ing)|illumination)\b/g, 'illuminate'],
+  [/\bCoins?\b/g, 'coin'], [/\bEdge\b/g, 'prowess'], [/\bCalligraphy\b/g, 'calligraphy'], [/\bMist\b/g, 'mist'], [/\bDuration\b/g, 'duration'], [/\bRenewal\b/g, 'vitality'],
+  // what a card or a blot has been given
+  [/\bRot(s|ted)?\b/g, 'st_poison'], [/(?<!\bThe )\bFading\b/g, 'st_fading'], [/\b[Rr]edact(s|ed|ing)?\b/g, 'st_suppress'], [/\bCipher\b/g, 'st_spying'], [/\bGold Leaf\b/g, 'st_bounty'], [/\bTear\b/g, 'st_rupture'], [/\bIsolated\b/g, 'st_isolated'], [/\bBleeds?\b/g, 'st_wound'], [/\bSand\b/g, 'st_sand'],
+  [/\bResonance\b/g, 'st_power'], [/\bSparks?\b/g, 'st_charge'], [/\bPatience\b/g, 'st_patience'], [/\bCitations?\b/g, 'st_accolade'], [/\bFlurry\b/g, 'st_frenzy'], [/\bReverence\b/g, 'st_worship'],
   // CardSmith's own icons, for the words that have one there
   [/\b(Invoke[ds]?|Exhaust(ed)?)\b/g, 'cs_exhaust'], [/\bInscribed\b/g, 'impact'], [/\bUpon Erasure\b/g, 'aftershock'], [/\bPlay this when\b/g, 'interrupt'], [/\b([Rr]ead(y|ied)|[Uu]nexhaust)\b/g, 'ready'],
 ];
@@ -22,17 +25,18 @@ function signed(s) {
 function rulesHtml(s) {
   const keys = records('Words').map(r => val(r, 'Word')).filter(w => w && !/^(Coins?|Ink)$/.test(w)).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const re = new RegExp("\\bThe [A-Z][\\w’'-]*(?: (?:(?:of|the|and|in|from|beneath|behind) )*[A-Z][\\w’'-]*)*|\\b(" + (keys || '\u0000') + ')\\b', 'g');
-  const t = String(s).replace(/\b(Fee|Tribute) (\d+)\b(?! Coin)/g, '$1 $2 Coins').replace(re, (m, k) => k ? '\u0003' + m + '\u0004' : m).replace(/\u0004:/g, ':\u0004');
+  const t = String(s).replace(/\b(Fee|Commission) (\d+)\b(?! Coin)/g, '$1 $2 Coins').replace(re, (m, k) => k ? '\u0003' + m + '\u0004' : m).replace(/\u0004:/g, ':\u0004');
   return signed(t).replace(/\u0003/g, '<b class="key">').replace(/\u0004/g, '</b>').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
 }
 /** A keyword for the list of meanings: its sign, if it has one, and the word. */
-function keyHtml(w) { const icon = /^(Fee|Tribute)$/.test(w) ? 'coin' : (SIGNS.find(([re]) => new RegExp(re.source).test(w)) || [])[1]; return (icon ? `<img class="sign" src="art/ui/${icon}.webp" alt=""> ` : '') + esc(w); }
+const GIVEN = { Varnished: 'st_plated', Permanent: 'st_deathless', Rooted: 'st_rooted', Hallowed: 'st_praying', Counter: 'st_counter', Spin: 'st_spin', Hush: 'st_hush', Uncounted: 'st_uncounted', Locked: 'st_locked' };
+function keyHtml(w) { const icon = GIVEN[w] ? GIVEN[w] : /^(Fee|Commission)$/.test(w) ? 'coin' : (SIGNS.find(([re]) => new RegExp(re.source).test(w)) || [])[1]; return (icon ? `<img class="sign" src="art/ui/${icon}.webp" alt=""> ` : '') + esc(w); }
 
 // ----- the card's text as the player reads it (CardDef.Says) -----
 const REWORDS = [
-  [/\bInk gain (\d+)\b/g, 'Gain $1 Ink'], [/\bobstruction with (\d+) or less value\b/g, 'obstruction at −$1 or closer to 0'], [/\bobstruction with (\d+) or more value\b/g, 'obstruction at −$1 or lower'],
-  [/\bhighest-(?:value|strength) obstruction\b/g, 'obstruction furthest below 0'], [/\blowest-(?:value|strength) obstruction\b/g, 'obstruction closest to 0'],
-  [/\bSet an obstruction's value to (\d+)/g, 'Bring an obstruction to −$1'], [/\bFading equal to its base value\b/g, 'Fading equal to how far below 0 it began'],
+  [/\bInk gain (\d+)\b/g, 'Gain $1 Ink'], [/\bblot with (\d+) or less value\b/g, 'blot at −$1 or closer to 0'], [/\bblot with (\d+) or more value\b/g, 'blot at −$1 or lower'],
+  [/\bhighest-(?:value|strength) blot\b/g, 'blot furthest below 0'], [/\blowest-(?:value|strength) blot\b/g, 'blot closest to 0'],
+  [/\bSet a blot's value to (\d+)/g, 'Bring a blot to −$1'], [/\bFading equal to its base value\b/g, 'Fading equal to how far below 0 it began'],
   [/\billuminate this by its remaining strength\b/g, 'illuminate this by as much as it was below 0'],
 ];
 function says(text, vision) {
