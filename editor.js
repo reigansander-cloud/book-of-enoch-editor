@@ -606,10 +606,11 @@ async function start() {
   else if (S.url && S.key) reload(true);
   else { setConn('', 'Not linked'); openSetup(); }
   // stay in step with the sheet: a small question every 20 seconds, and everything again only when something in it has changed
-  setInterval(async () => {
+  const look = async () => {
     if (S.local || !S.url || S.saving || dirtyRefs().length || document.hidden || typing()) return;
     try { const j = await api('GET', '&rev=1'); if (String(j.rev) !== String(S.rev) || Date.now() - S.loadedAt > 900000) reload(true); } catch (e) { setConn('bad', 'Can\'t reach the sheet'); }
-  }, 20000);
+  };
+  setInterval(look, 20000); document.addEventListener('visibilitychange', look);
   window.addEventListener('beforeunload', () => { if (!S.local && dirtyRefs().length) { _leaving = true; save(dirtyRefs(), true); } });
 }
 document.addEventListener('DOMContentLoaded', start);

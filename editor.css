@@ -205,4 +205,4 @@ fieldset { min-width: 0; } .f input, .f select, .f textarea { min-width: 0; widt
 /* ten pages: the bar holds them all on a wide window, and slides without a scrollbar on a narrow one */
 #top { gap: 12px; } #tabs { scrollbar-width: none; min-width: 0; } #tabs button { padding: 0 8px 12px; gap: 5px; font-size: 13.5px; } #conn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; } #conn::before { flex: none; } #hud { gap: 7px; flex: none; }
 @media (max-width: 1800px) { #tabs .count { display: none; } #hud .btn { padding: 6px 9px; } .brand { font-size: 16px; letter-spacing: 1px; } }
-@media (max-width: 1500px) { #conn { max-width: 20px; } #tabs button { padding: 0 6px 12px; font-size: 13px; } }
+@media (max-width: 1500px) { #conn { max-width: 9px; } #tabs button { padding: 0 6px 12px; font-size: 13px; } }
