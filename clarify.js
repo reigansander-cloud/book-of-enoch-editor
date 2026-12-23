@@ -19,7 +19,7 @@ function isVision(rec) {
   return /\w/.test(val(rec, 'Text')) && !/^No (effect|ability)\.$/.test(val(rec, 'Text'));
 }
 const KIND_RULES = {
-  obs: ['It lies on a space and counts below 0. Bringing it to 0, or clearing it, opens the space.', 'It does nothing by itself, and never moves unless a card moves it.'],
+  obs: ['It lies on a space and counts below 0. Bringing it to 0, or clearing it, opens the space.', 'It does nothing by itself, and never moves unless a card moves it. A card can move it one space, into an open space.'],
   page: ['Each threshold you reach, and each row or column you fill, draws a card.', 'The page is sealed once it has all the Revelation it needs. Hidden discovery spaces come on top of the ones named here (see Settings).'],
   disc: ['It happens once, when an inscription is placed on its space.', 'Multiplier changes what a card there costs in Ink: ×2 is double. Added is Ink on top of that. Ink it gives comes back to whoever plays there.'],
   special: ['After a page you are offered some of these and take one, or none.'],
@@ -36,13 +36,12 @@ function clarifyBox(rec) {
       if (SET.placed.has(id)) li('Its words speak of a place ("this row"), so you choose which space it is read from.');
     } else if (val(rec, 'Role') === 'Inscription') li('<b>Inscription</b> — it is placed on a space and adds its Revelation. At 0 it is discarded.');
     if (SET.offpage.has(id)) li('It can answer from your hand or a pile, without being on the page.');
-    if (/\bInvoke\b/.test(text)) li('<b>Invoke</b> — used by choice, once, from the placement after it lands (unless its text says otherwise).');
-    if (/if there is nothing to act on/i.test(text)) li('Its fallback happens at most once a page.');
+    if (/\bInvoke\b/.test(text)) li('<b>Invoke</b> — used by choice, once, from the placement after it lands (unless its text says otherwise). The card glows while it is ready, and turns on its side once used.');
+    if (/No target:/.test(text)) li('Its fallback happens at most once a page.');
     wordsIn(text, true).filter(([w]) => w !== 'Invoke').forEach(([w, m]) => li(`<b>${esc(w)}</b> — ${esc(m)}`));
     if (+val(rec, 'Prowess') > 0 && id.startsWith('C-')) li(`<b>Prowess ${esc(val(rec, 'Prowess'))}</b> — it may Invoke to weaken an obstruction in its row or column by that much.`);
-    if (+val(rec, 'Calligraphy') > 0) li(`<b>Calligraphy ${esc(val(rec, 'Calligraphy'))}</b> — a card played diagonally next to it gains that much Revelation. It is not used up.`);
+    if (+val(rec, 'Calligraphy') > 0) li(`<b>Calligraphy ${esc(val(rec, 'Calligraphy'))}</b> — while all four spaces diagonally next to it are filled (the edge of the page counts as filled), it counts toward the card’s Revelation.`);
     if (+val(rec, 'Lasts') > 0) li(`<b>Lasts ${esc(val(rec, 'Lasts'))}</b> — it leaves the page after that many placements.`);
-    if (+val(rec, 'Provision') > 0) li('<b>Provision</b> is only a number some cards look for. It is not a cost.');
     if (SET.made.has(id)) li('The rules themselves make this card, so it can\'t be taken out.');
   }
   (KIND_RULES[kind] || []).forEach(t => li(esc(t)));

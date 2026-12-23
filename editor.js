@@ -242,7 +242,7 @@ function chipDefs() {
     const by = h => { const n = {}; recs.forEach(r => { const v = val(r, h); if (v) n[v] = (n[v] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a]); };
     defs.push({ key: 'what', label: 'What it is', values: S.tab === 'Cards' ? ['Inscription', 'Vision', 'No effect', 'Left out for now'] : ['Vision', 'Left out for now'] });
     if (S.tab === 'Cards') defs.push({ key: 'Ink', label: 'Ink', values: by('Ink').sort((a, b) => a - b), show: v => v + ' Ink' }); else defs.push({ key: 'Role', values: by('Role') });
-    defs.push({ key: 'Hand', values: by('Hand') }); defs.push({ key: 'Kind', values: by('Kind') });
+    defs.push({ key: 'Class', values: by('Class') }); defs.push({ key: 'Kind', values: by('Kind') });
   }
   return defs;
 }
@@ -272,7 +272,7 @@ function visibleRecords() {
 function itemTitle(r) { const cfg = TABS[r.tab]; return val(r, cfg.title) || val(r, cfg.id) || '(new)'; }
 function itemSub(r) {
   switch (TABS[r.tab].kind) {
-    case 'card': return [isVision(r) ? 'Vision' : val(r, 'Revelation') + ' Revelation', val(r, 'Ink') + ' Ink', val(r, 'Hand')].join(' · ');
+    case 'card': return [isVision(r) ? 'Vision' : val(r, 'Revelation') + ' Revelation', val(r, 'Ink') + ' Ink', val(r, 'Class')].join(' · ');
     case 'obs': return '−' + val(r, 'Strength') + (val(r, 'Tags') ? ' · ' + val(r, 'Tags') : '');
     case 'page': return `Reach ${val(r, 'Target')} with ${val(r, 'Ink')} Ink` + (val(r, 'Pages of the run') ? ' · page ' + val(r, 'Pages of the run') : '');
     case 'word': return val(r, 'Meaning');
@@ -321,7 +321,7 @@ function select(ref) {
 function list(s) { return String(s).split(',').map(x => x.trim()).filter(Boolean); }
 function nextId() { const n = [...records('Cards'), ...records('Other cards')].map(r => /^N-(\d+)$/.exec(val(r, 'ID'))).filter(Boolean).map(m => +m[1]); return 'N-' + String(Math.max(0, ...n) + 1).padStart(4, '0'); }
 const FRESH = {
-  card: () => ({ ID: nextId(), Name: 'The New Inscription', Hand: 'The Unbound', Revelation: '3', Ink: '1', Text: 'No effect.', Kind: 'Unit', Role: S.tab === 'Cards' ? 'Inscription' : 'Generated / scripted', Calligraphy: '0', Prowess: '0', Lasts: '0', Provision: '0' }),
+  card: () => ({ ID: nextId(), Name: 'The New Inscription', Class: 'The Unbound', Revelation: '3', Ink: '1', Text: 'No effect.', Kind: 'Unit', Role: S.tab === 'Cards' ? 'Inscription' : 'Generated / scripted', Calligraphy: '0', Prowess: '0', Lasts: '0', Provision: '0' }),
   obs: () => ({ Name: 'New Obstruction', Strength: '3' }), page: () => ({ Name: 'New Page', Target: '40', Ink: '12', Thresholds: '10, 20, 30', 'Special spaces': '', Obstructions: '' }),
   disc: () => ({ Name: 'New Discovery', Multiplier: '1', Added: '0' }), word: () => ({ Word: 'New word' }), character: () => ({ ID: 'new', Name: 'New Character', Deck: '', 'Unlock need': '0' }),
 };
@@ -379,7 +379,7 @@ function statusField(rec) {
 function used(tab, h) { const n = {}; records(tab).forEach(r => list(val(r, h)).forEach(t => { n[t] = (n[t] || 0) + 1; })); return Object.keys(n).sort((a, b) => n[b] - n[a]); }
 function tagsField(rec) {
   const box = el('div', 'f'); box.appendChild(el('label', null, 'Marks a few cards look for (click to add or remove; not shown on the card)'));
-  const cur = list(val(rec, 'Tags')), n = {}; records(rec.tab).filter(r => val(r, 'Hand') === val(rec, 'Hand')).forEach(r => list(val(r, 'Tags')).forEach(t => { n[t] = (n[t] || 0) + 1; }));
+  const cur = list(val(rec, 'Tags')), n = {}; records(rec.tab).filter(r => val(r, 'Class') === val(rec, 'Class')).forEach(r => list(val(r, 'Tags')).forEach(t => { n[t] = (n[t] || 0) + 1; }));
   const some = [...new Set([...cur, ...Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 12)])], grid = el('div', 'kw-pick tags');
   some.forEach(t => { const on = cur.includes(t), b = el('button', on ? 'on' : '', esc(t)); b.onclick = () => { setVal(rec.ref, 'Tags', (on ? cur.filter(x => x !== t) : [...cur, t]).join(', ')); renderForm(); }; grid.appendChild(b); });
   if (some.length) box.appendChild(grid);
@@ -456,7 +456,7 @@ function renderForm() {
     rows(f, 2, field(rec, 'Name'), field(rec, 'ID', 'ID', { lock: true }));
     rows(f, 3, field(rec, 'Revelation', 'Revelation', { number: true, hint: '0 and an ability: a Vision' }), field(rec, 'Ink', 'Ink', { number: true }), field(rec, 'Calligraphy', 'Calligraphy', { number: true, hint: 'Cards played diagonally next to it gain this much' }));
     f.appendChild(effectField(rec));
-    rows(f, 2, field(rec, 'Hand', 'Hand', { options: [...new Set([...used('Cards', 'Hand'), ...used('Other cards', 'Hand')])].sort() }), field(rec, 'Kind', 'Kind', { options: used(h, 'Kind') }));
+    rows(f, 2, field(rec, 'Class', 'Class', { options: [...new Set([...used('Cards', 'Class'), ...used('Other cards', 'Class')])].sort() }), field(rec, 'Kind', 'Kind', { options: used(h, 'Kind') }));
     f.appendChild(tagsField(rec));
     const a = fieldset(form, 'Picture'), pic = val(rec, 'Picture'), ab = el('div', 'f');
     ab.appendChild(el('label', null, pic === 'own' ? 'Picture: made for this card' : +pic ? `Picture #${esc(pic)}` : 'No picture yet'));
@@ -482,7 +482,7 @@ function renderForm() {
   } else if (cfg.kind === 'word') {
     const f = fieldset(form, 'Word'); f.appendChild(field(rec, 'Word')); f.appendChild(field(rec, 'Meaning', 'What it means, to the player', { long: true, rows: 3 }));
   } else if (cfg.kind === 'character') {
-    const f = fieldset(form, 'Character'); rows(f, 2, field(rec, 'Name'), field(rec, 'ID', 'ID', { lock: true })); f.appendChild(field(rec, 'Text', 'Text', { long: true, rows: 2 })); f.appendChild(field(rec, 'Hands', 'Hands', { hint: 'Card rewards come from these. Blank: every Hand.' })); f.appendChild(deckField(rec));
+    const f = fieldset(form, 'Character'); rows(f, 2, field(rec, 'Name'), field(rec, 'ID', 'ID', { lock: true })); f.appendChild(field(rec, 'Text', 'Text', { long: true, rows: 2 })); f.appendChild(field(rec, 'Classes', 'Classes', { hint: 'Card rewards come from these. Blank: every Class.' })); f.appendChild(deckField(rec));
     const u = fieldset(form, 'Unlock'); rows(u, 2, field(rec, 'Unlock key', 'What is counted', { hint: 'Blank: open from the start. Like seal, win, line, cleared.' }), field(rec, 'Unlock need', 'How many', { number: true })); u.appendChild(field(rec, 'Unlock text', 'How to unlock (shown to the player)', { long: true, rows: 2 }));
   } else {
     const f = fieldset(form, 'Setting'); f.appendChild(field(rec, 'Setting', 'Setting', { lock: true })); f.appendChild(field(rec, 'Value')); f.appendChild(field(rec, 'What it does', 'What it does', { long: true, rows: 2 }));
@@ -525,7 +525,7 @@ function renderPreview() {
   const kind = TABS[rec.tab].kind, cap = t => stage.appendChild(el('div', 'cap', t)), pair = (...l) => { const p = el('div', 'pair'); l.forEach(x => p.appendChild(x)); stage.appendChild(p); };
   if (kind === 'card') {
     const c = cardOf(rec), text = says(val(rec, 'Text'), c.vision);
-    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: val(rec, 'Hand'), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
+    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: val(rec, 'Class'), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
     cap('In the hand, and the pop-up when the mouse is over it.');
     if (!c.vision) { stage.appendChild(scaled(cardEl(Object.assign({}, c, { square: true })), 180, 180, _zoom * .9)); cap('On the page.'); } else cap(SET.stays.has(c.id) ? 'It never takes a space: it lies in the margin.' : 'It never takes a space: it does its work and is discarded.');
   } else if (kind === 'obs') {
