@@ -96,7 +96,7 @@ function readSpaces(text) {
   String(text).split(/;|(?<=[\d.])\s*,\s*(?=[A-Z][a-z])/).map(x => x.trim()).filter(Boolean).forEach(part => {
     let cells = part.match(/\b[A-E][1-5]\b/g) || []; if (!cells.length) cells = /^corner/i.test(part) ? ['A1', 'E1', 'A5', 'E5'] : ['B2', 'C2', 'D2', 'B3', 'C3', 'D3', 'B4', 'C4', 'D4'];
     const what = part.replace(/\b[A-E][1-5]\b|2×2/g, ''), gain = /\+(\d+) Ink/.exec(what), mult = /×([\d.]+)/.exec(what), flat = /([+−-])(\d+)/.exec(what);
-    cells.forEach(c => { const o = out[c] = out[c] || {}; if (what.includes('sealed')) o.sealed = true; else if (what.includes('marked')) o.marked = true; else if (what.includes('discovery')) o.discovery = true; else if (gain) o.gain = gain[1]; else if (mult) o.mult = mult[1]; else if (flat) o.flat = (flat[1] === '+' ? '+' : '−') + flat[2]; else bad.push(part); });
+    cells.forEach(c => { const o = out[c] = out[c] || {}; if (what.includes('sealed')) o.sealed = true; else if (what.includes('strike')) o.strike = true; else if (what.includes('marked')) o.marked = true; else if (what.includes('discovery')) o.discovery = true; else if (gain) o.gain = gain[1]; else if (mult) o.mult = mult[1]; else if (flat) o.flat = (flat[1] === '+' ? '+' : '−') + flat[2]; else bad.push(part); });
   });
   return { out, bad: [...new Set(bad)] };
 }
@@ -113,7 +113,7 @@ function gridEl(spaces, obs, strength, ink) {
   const el = document.createElement('div'); el.className = 'grid4'; if (ink != null) el.innerHTML = `<div class="pool"><img src="art/ui/ink.webp" alt="Ink">${esc(ink)}</div>`;
   CELLS.forEach(c => {
     const s = spaces[c] || {}, d = document.createElement('div'); d.className = 'c' + (s.sealed ? ' sealed' : ''); d.title = c;
-    d.innerHTML = `<div>${[s.mult ? '×' + esc(s.mult) : '', s.gain ? `<span class="gain">+${esc(s.gain)}<img src="art/ui/ink.webp" alt="Ink"></span>` : '', s.flat ? `<small>${esc(s.flat.slice(1))} ${s.flat[0] === '+' ? 'dearer' : 'cheaper'}</small>` : '', s.discovery ? '<small>discovery</small>' : '', s.marked ? '<small>marked</small>' : '', s.sealed ? '<small>sealed</small>' : ''].join('')}</div>`;
+    d.innerHTML = `<div>${[s.mult ? '×' + esc(s.mult) : '', s.strike ? '<img class="strike" src="art/ui/d3_3.webp" alt=""><small>Strike</small>' : '', s.gain ? `<span class="gain">+${esc(s.gain)}<img src="art/ui/ink.webp" alt="Ink"></span>` : '', s.flat ? `<small>${esc(s.flat.slice(1))} ${s.flat[0] === '+' ? 'dearer' : 'cheaper'}</small>` : '', s.discovery ? '<small>discovery</small>' : '', s.marked ? '<small>marked</small>' : '', s.sealed ? '<small>sealed</small>' : ''].join('')}</div>`;
     if (obs[c]) { const o = document.createElement('div'); o.className = 'o'; o.appendChild(obsEl({ name: obs[c], strength: strength(obs[c]) })); d.appendChild(o); }
     el.appendChild(d);
   });

@@ -395,12 +395,12 @@ function effectField(rec, h = 'Text', label = 'Text (what the card does)') {
 let _brush = '';
 /** The obstructions a page opens with: choose one, then click the spaces. */
 function obstructionsField(rec) {
-  const box = el('div', 'f'); box.appendChild(el('label', null, 'Obstructions it opens with (choose one, then click a space; click it again to take it away)'));
+  const box = el('div', 'f'); box.appendChild(el('label', null, 'Obstructions it opens with. The game scatters them anew each time; only which ones, and how many, matters here (choose one, then click a space; click it again to take it away)'));
   const names = records('Obstructions').map(r => val(r, 'Name')), cur = readObs(val(rec, 'Obstructions')), sp = readSpaces(val(rec, 'Special spaces')).out; if (!names.includes(_brush)) _brush = names[0] || '';
   const bar = el('div', 'brush'); names.forEach(n => { const b = el('button', n === _brush ? 'on' : '', esc(n)); b.onclick = () => { _brush = n; renderForm(); }; bar.appendChild(b); }); box.appendChild(bar);
   const grid = el('div', 'cells');
   CELLS.forEach(c => {
-    const s = sp[c] || {}, b = el('button', cur[c] ? 'ob' : '', `<small>${c}${s.mult ? ' ×' + esc(s.mult) : ''}${s.flat ? ' ' + esc(s.flat) : ''}${s.sealed ? ' sealed' : ''}${s.discovery ? ' discovery' : ''}${s.marked ? ' marked' : ''}</small>${esc(cur[c] || '')}`);
+    const s = sp[c] || {}, b = el('button', cur[c] ? 'ob' : '', `<small>${c}${s.mult ? ' ×' + esc(s.mult) : ''}${s.strike ? ' strike' : ''}${s.flat ? ' ' + esc(s.flat) : ''}${s.sealed ? ' sealed' : ''}${s.discovery ? ' discovery' : ''}${s.marked ? ' marked' : ''}</small>${esc(cur[c] || '')}`);
     b.onclick = () => { const l = val(rec, 'Obstructions').split(';').map(x => x.trim()).filter(x => x && !x.startsWith(c + ' ')); if (cur[c] !== _brush) l.push(c + ' ' + _brush); setVal(rec.ref, 'Obstructions', l.join('; ')); renderForm(); };
     grid.appendChild(b);
   });
@@ -472,11 +472,11 @@ function renderForm() {
     f.appendChild(field(rec, 'Name', 'Name', { lock: true, hint: locked })); f.appendChild(field(rec, 'Rule', 'Rule (as the player reads it)', { long: true, rows: 2 }));
     rows(f, 3, field(rec, 'Target', 'Revelation to reach', { number: true }), field(rec, 'Ink', 'Ink', { number: true }), field(rec, 'Thresholds', 'Thresholds', { hint: 'Each draws a card' }));
     f.appendChild(field(rec, 'Pages of the run', 'Where in the run', { hint: 'Which page it can be, like "3, 4". One is picked at random for each. Blank: never.' }));
-    const g = fieldset(form, 'Spaces'); g.appendChild(field(rec, 'Special spaces', 'Special spaces', { hint: 'Like "B2 ×2; C3 ×3; A4 discovery; A1 +1 Ink; D4 sealed". ×2 multiplies what a card costs there; +1 Ink gives 1 Ink each time a card is played there. Columns A to E, rows 1 to 5. "Corners" and "Center" (the middle nine) work too, and "marked" for a page whose rule speaks of marked spaces.' })); g.appendChild(obstructionsField(rec));
+    const g = fieldset(form, 'Spaces'); g.appendChild(field(rec, 'Special spaces', 'Special spaces', { hint: 'Like "B2 ×2; C3 strike; A4 discovery; A1 +1 Ink; D4 sealed". ×2 multiplies what a card costs there; a strike rolls a D3 each time a card is played there and defaces it by that much (the game adds about two more strikes at random); +1 Ink gives 1 Ink each time a card is played there. Columns A to E, rows 1 to 5. "Corners" and "Center" (the middle nine) work too, and "marked" for a page whose rule speaks of marked spaces.' })); g.appendChild(obstructionsField(rec));
     fieldset(form, 'Design').appendChild(field(rec, 'Rule in full', 'The rule in full (not shown)', { long: true, rows: 2 }));
   } else if (cfg.kind === 'disc') {
     const f = fieldset(form, 'Discovery');
-    f.appendChild(field(rec, 'Name', 'Name', { lock: true, hint: locked })); rows(f, 3, field(rec, 'Multiplier', 'Cost multiplier', { hint: '1: no change' }), field(rec, 'Added', 'Added to the cost', { hint: 'Can be below 0' }), field(rec, 'Ink', 'Ink it gives', { number: true, hint: 'To whoever plays there' })); f.appendChild(field(rec, 'Text', 'What it does', { long: true, rows: 3 }));
+    f.appendChild(field(rec, 'Name', 'Name', { lock: true, hint: locked })); rows(f, 3, field(rec, 'Multiplier', 'Cost multiplier', { hint: '1: no change. Or "strike"' }), field(rec, 'Added', 'Added to the cost', { hint: 'Can be below 0' }), field(rec, 'Ink', 'Ink it gives', { number: true, hint: 'To whoever plays there' })); f.appendChild(field(rec, 'Text', 'What it does', { long: true, rows: 3 }));
   } else if (cfg.kind === 'special' || cfg.kind === 'doctrine') {
     const f = fieldset(form, cfg.kind === 'special' ? 'Special page' : 'Doctrine'); f.appendChild(field(rec, 'Name', 'Name', { lock: true, hint: locked })); f.appendChild(field(rec, 'Text', 'What it does', { long: true, rows: 3 }));
   } else if (cfg.kind === 'word') {
@@ -540,7 +540,7 @@ function renderPreview() {
   } else if (kind === 'word') {
     const w = val(rec, 'Word'); stage.appendChild(tipEl({ name: 'In a pop-up', under: '', text: `A card whose text has "${w}" explains it like this:`, words: [[w, val(rec, 'Meaning')]] }));
     if (w) { const re = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'), hit = [...records('Cards'), ...records('Other cards')].filter(r => re.test(val(r, 'Text'))); cap(`${hit.length} card${hit.length === 1 ? '' : 's'} use it.`); const hand = el('div', 'hand'); hit.slice(0, 12).forEach(c => { const x = scaled(cardEl(cardOf(c)), 200, 300, _zoom * .45); x.title = val(c, 'Name'); x.onclick = () => goTo(val(c, 'ID')); hand.appendChild(x); }); stage.appendChild(hand); }
-  } else if (kind === 'disc') stage.appendChild(tileEl({ big: '×' + (val(rec, 'Multiplier') || 1) + (+val(rec, 'Added') ? (+val(rec, 'Added') > 0 ? ' +' : ' −') + Math.abs(+val(rec, 'Added')) : ''), name: val(rec, 'Name'), kind: 'Discovery · Ink cost of a card placed there' + (+val(rec, 'Ink') ? ` · gives ${val(rec, 'Ink')} Ink` : ''), text: val(rec, 'Text') }));
+  } else if (kind === 'disc') stage.appendChild(tileEl({ big: (val(rec, 'Multiplier') === 'strike' ? 'Strike' : '×' + (val(rec, 'Multiplier') || 1)) + (+val(rec, 'Added') ? (+val(rec, 'Added') > 0 ? ' +' : ' −') + Math.abs(+val(rec, 'Added')) : ''), name: val(rec, 'Name'), kind: 'Discovery · Ink cost of a card placed there' + (+val(rec, 'Ink') ? ` · gives ${val(rec, 'Ink')} Ink` : ''), text: val(rec, 'Text') }));
   else if (kind === 'setting') stage.appendChild(tileEl({ big: val(rec, 'Value'), name: val(rec, 'Setting').replace(/([a-z])([A-Z])/g, '$1 $2'), kind: 'Setting', text: val(rec, 'What it does') }));
   else stage.appendChild(tileEl({ name: val(rec, 'Name'), kind: kind === 'special' ? 'Special page · offered after a page' : 'Doctrine · lasts for the whole run', text: val(rec, 'Text') }));
 }
