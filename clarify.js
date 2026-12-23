@@ -39,7 +39,7 @@ function clarifyBox(rec) {
     if (/\bInvoke\b/.test(text)) li('<b>Invoke</b> — used by choice, once, from the placement after it lands (unless its text says otherwise). The card glows while it is ready, and turns on its side once used.');
     if (/No target:/.test(text)) li('Its fallback happens at most once a page.');
     wordsIn(text, true).filter(([w]) => w !== 'Invoke').forEach(([w, m]) => li(`<b>${esc(w)}</b> — ${esc(m)}`));
-    if (+val(rec, 'Prowess') > 0 && id.startsWith('C-')) li(`<b>Edge ${esc(val(rec, 'Prowess'))}</b> — it may Invoke to scrape a blot in its row or column by that much.`);
+    if (+val(rec, 'Edge') > 0 && id.startsWith('C-')) li(`<b>Edge ${esc(val(rec, 'Edge'))}</b> — it may Invoke to scrape a blot in its row or column by that much.`);
     if (+val(rec, 'Calligraphy') > 0) li(`<b>Calligraphy ${esc(val(rec, 'Calligraphy'))}</b> — while all four spaces diagonally next to it are filled (the edge of the page counts as filled), it counts toward the card’s Revelation.`);
     if (+val(rec, 'Lasts') > 0) li(`<b>Lasts ${esc(val(rec, 'Lasts'))}</b> — it leaves the page after that many placements.`);
     if (SET.made.has(id)) li('The rules themselves make this card, so it can\'t be taken out.');

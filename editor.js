@@ -10,7 +10,7 @@ const STORE = 'enoch-editor-v1';
 const TABS = {
   'Cards': { label: 'Cards', id: 'ID', title: 'Name', kind: 'card', color: '#c2321f' },
   'Other cards': { label: 'Other cards', id: 'ID', title: 'Name', kind: 'card', color: '#c77f2a' },
-  'Obstructions': { label: 'Blots', id: 'Name', title: 'Name', kind: 'obs', color: '#7d6bb3', lock: true },
+  'Blots': { label: 'Blots', id: 'Name', title: 'Name', kind: 'obs', color: '#7d6bb3', lock: true },
   'Pages': { label: 'Pages', id: 'Name', title: 'Name', kind: 'page', color: '#b99a3e', lock: true },
   'Discoveries': { label: 'Discoveries', id: 'Name', title: 'Name', kind: 'disc', color: '#4f9a6b', lock: true },
   'Special pages': { label: 'Special pages', id: 'Name', title: 'Name', kind: 'special', color: '#3f8fa8', lock: true },
@@ -39,6 +39,9 @@ function loadStore() {
     S.key = st.key || (window.SHEET_LINK && window.SHEET_LINK.key) || '';
     S.local = !!st.local;
     S.drafts = st.drafts || {};
+    // unsaved edits kept from before the tab and columns were renamed (23 December 2026)
+    const NEW = { Obstructions: 'Blots', Prowess: 'Edge' };
+    S.drafts = Object.fromEntries(Object.entries(S.drafts).map(([ref, d]) => [ref.replace(/^Obstructions#/, 'Blots#'), Object.assign({}, d, { tab: NEW[d.tab] || d.tab, values: Object.fromEntries(Object.entries(d.values || {}).map(([h, v]) => [NEW[h] || h, v])) })]));
     S.tab = st.tab && TABS[st.tab] ? st.tab : 'Cards';
   } catch (e) { /* first visit */ }
 }
@@ -321,8 +324,8 @@ function select(ref) {
 function list(s) { return String(s).split(',').map(x => x.trim()).filter(Boolean); }
 function nextId() { const n = [...records('Cards'), ...records('Other cards')].map(r => /^N-(\d+)$/.exec(val(r, 'ID'))).filter(Boolean).map(m => +m[1]); return 'N-' + String(Math.max(0, ...n) + 1).padStart(4, '0'); }
 const FRESH = {
-  card: () => ({ ID: nextId(), Name: 'The New Inscription', Class: 'Neutral', Revelation: '3', Ink: '1', Text: 'No effect.', Kind: 'Unit', Role: S.tab === 'Cards' ? 'Inscription' : 'Generated / scripted', Calligraphy: '0', Prowess: '0', Lasts: '0', Provision: '0' }),
-  obs: () => ({ Name: 'New Blot', Strength: '3' }), page: () => ({ Name: 'New Page', Target: '40', Ink: '12', Thresholds: '10, 20, 30', 'Special spaces': '', Obstructions: '' }),
+  card: () => ({ ID: nextId(), Name: 'The New Inscription', Class: 'Neutral', Revelation: '3', Ink: '1', Text: 'No effect.', Kind: 'Unit', Role: S.tab === 'Cards' ? 'Inscription' : 'Generated / scripted', Calligraphy: '0', Edge: '0', Lasts: '0', Provision: '0' }),
+  obs: () => ({ Name: 'New Blot', Strength: '3' }), page: () => ({ Name: 'New Page', Target: '40', Ink: '12', Thresholds: '10, 20, 30', 'Special spaces': '', Blots: '' }),
   disc: () => ({ Name: 'New Discovery', Multiplier: '1', Added: '0' }), word: () => ({ Word: 'New word' }), character: () => ({ ID: 'new', Name: 'New Character', Deck: '', 'Unlock need': '0' }),
 };
 function newItem() {
@@ -396,15 +399,15 @@ let _brush = '';
 /** The obstructions a page opens with: choose one, then click the spaces. */
 function obstructionsField(rec) {
   const box = el('div', 'f'); box.appendChild(el('label', null, 'Blots it opens with. The game scatters them anew each time; only which ones, and how many, matters here (choose one, then click a space; click it again to take it away)'));
-  const names = records('Obstructions').map(r => val(r, 'Name')), cur = readObs(val(rec, 'Obstructions')), sp = readSpaces(val(rec, 'Special spaces')).out; if (!names.includes(_brush)) _brush = names[0] || '';
+  const names = records('Blots').map(r => val(r, 'Name')), cur = readObs(val(rec, 'Blots')), sp = readSpaces(val(rec, 'Special spaces')).out; if (!names.includes(_brush)) _brush = names[0] || '';
   const bar = el('div', 'brush'); names.forEach(n => { const b = el('button', n === _brush ? 'on' : '', esc(n)); b.onclick = () => { _brush = n; renderForm(); }; bar.appendChild(b); }); box.appendChild(bar);
   const grid = el('div', 'cells');
   CELLS.forEach(c => {
     const s = sp[c] || {}, b = el('button', cur[c] ? 'ob' : '', `<small>${c}${s.mult ? ' ×' + esc(s.mult) : ''}${s.strike ? ' strike' : ''}${s.flat ? ' ' + esc(s.flat) : ''}${s.sealed ? ' sealed' : ''}${s.discovery ? ' discovery' : ''}${s.marked ? ' marked' : ''}</small>${esc(cur[c] || '')}`);
-    b.onclick = () => { const l = val(rec, 'Obstructions').split(';').map(x => x.trim()).filter(x => x && !x.startsWith(c + ' ')); if (cur[c] !== _brush) l.push(c + ' ' + _brush); setVal(rec.ref, 'Obstructions', l.join('; ')); renderForm(); };
+    b.onclick = () => { const l = val(rec, 'Blots').split(';').map(x => x.trim()).filter(x => x && !x.startsWith(c + ' ')); if (cur[c] !== _brush) l.push(c + ' ' + _brush); setVal(rec.ref, 'Blots', l.join('; ')); renderForm(); };
     grid.appendChild(b);
   });
-  box.appendChild(grid); box.appendChild(el('div', 'hint', 'As text: ' + esc(val(rec, 'Obstructions') || '(none)'))); return box;
+  box.appendChild(grid); box.appendChild(el('div', 'hint', 'As text: ' + esc(val(rec, 'Blots') || '(none)'))); return box;
 }
 function cardById(id) { return ['Cards', 'Other cards'].map(t => { for (const r of index(t).m.values()) if (r.base.ID === id) return record(r.ref); return null; }).find(Boolean) || null; }
 function goTo(id) { const c = cardById(id); if (c) openTab(c.tab, c.ref); }
@@ -462,7 +465,7 @@ function renderForm() {
     ab.appendChild(el('label', null, pic === 'own' ? 'Picture: made for this card' : +pic ? `Picture #${esc(pic)}` : 'No picture yet'));
     const pb = el('button', 'btn', 'Choose a picture…'); pb.onclick = () => openArtPick(rec); ab.appendChild(pb); a.appendChild(ab);
     const o = fieldset(form, 'Numbers some cards use');
-    rows(o, 3, field(rec, 'Prowess', 'Edge', { number: true }), field(rec, 'Lasts', 'Lasts', { number: true, hint: 'Placements it stays (0: no limit)' }), field(rec, 'Provision', 'Provision', { number: true, hint: 'Not a cost' }));
+    rows(o, 3, field(rec, 'Edge', 'Edge', { number: true }), field(rec, 'Lasts', 'Lasts', { number: true, hint: 'Placements it stays (0: no limit)' }), field(rec, 'Provision', 'Provision', { number: true, hint: 'Not a cost' }));
     rows(o, 2, field(rec, 'Rarity', 'Rarity', { options: ['', 'bronze', 'gold'] }), field(rec, 'Role', 'Role', { options: used(h, 'Role').length ? [...new Set([...records(h).map(r => val(r, 'Role'))])] : ['Inscription'] }));
   } else if (cfg.kind === 'obs') {
     const f = fieldset(form, 'Blot');
@@ -489,7 +492,7 @@ function renderForm() {
   }
   if (H(h, 'Notes') >= 0) fieldset(form, 'Notes').appendChild(field(rec, 'Notes', 'For yourself; never in the game', { long: true, rows: 2 }));
   // anything else in the sheet
-  const shown = new Set([...form.querySelectorAll('[data-h]')].map(x => x.dataset.h).concat(['Status', 'Picture', 'Obstructions', 'Deck']));
+  const shown = new Set([...form.querySelectorAll('[data-h]')].map(x => x.dataset.h).concat(['Status', 'Picture', 'Blots', 'Deck']));
   const rest = tabData(h).headers.filter(x => x && !shown.has(x));
   if (rest.length) { const f = fieldset(form, 'Other columns'); rest.forEach(x => f.appendChild(field(rec, x))); }
 }
@@ -531,8 +534,8 @@ function renderPreview() {
   } else if (kind === 'obs') {
     const n = val(rec, 'Strength') || 0; pair(scaled(obsEl({ name: val(rec, 'Name'), strength: n }), 180, 180, _zoom * 1.3), tipEl({ name: val(rec, 'Name'), under: 'Blot', value: '−' + n, text: 'Mar it to bring it closer to 0. At 0 it is discarded, and its space is free.', words: [['Counts as', `costing ${Math.ceil(n / 2)} Ink.`]] }));
   } else if (kind === 'page') {
-    const sp = readSpaces(val(rec, 'Special spaces')), str = n => { const o = records('Obstructions').find(r => val(r, 'Name') === n); return o ? val(o, 'Strength') : 0; }, ob = readObs(val(rec, 'Obstructions')), b = bookEl({ low: -Object.values(ob).reduce((n, o) => n + (+str(o) || 0), 0), name: val(rec, 'Name'), rule: val(rec, 'Rule'), target: val(rec, 'Target'), ink: val(rec, 'Ink'), thresholds: list(val(rec, 'Thresholds')).map(x => Number(String(x).replace('−', '-'))).filter(x => !isNaN(x)), stages: list(val(rec, 'Pages of the run')) });
-    b.style.zoom = _zoom; stage.appendChild(b); const g = gridEl(sp.out, readObs(val(rec, 'Obstructions')), str, val(rec, 'Ink')); g.style.zoom = _zoom; stage.appendChild(g);
+    const sp = readSpaces(val(rec, 'Special spaces')), str = n => { const o = records('Blots').find(r => val(r, 'Name') === n); return o ? val(o, 'Strength') : 0; }, ob = readObs(val(rec, 'Blots')), b = bookEl({ low: -Object.values(ob).reduce((n, o) => n + (+str(o) || 0), 0), name: val(rec, 'Name'), rule: val(rec, 'Rule'), target: val(rec, 'Target'), ink: val(rec, 'Ink'), thresholds: list(val(rec, 'Thresholds')).map(x => Number(String(x).replace('−', '-'))).filter(x => !isNaN(x)), stages: list(val(rec, 'Pages of the run')) });
+    b.style.zoom = _zoom; stage.appendChild(b); const g = gridEl(sp.out, readObs(val(rec, 'Blots')), str, val(rec, 'Ink')); g.style.zoom = _zoom; stage.appendChild(g);
     cap(sp.bad.length ? `<span class="danger">The game can't read: ${esc(sp.bad.join('; '))}</span>` : 'Its twenty-five spaces as the page opens.');
   } else if (kind === 'character') {
     const deck = list(val(rec, 'Deck')).map(cardById).filter(Boolean); const who = el('img', 'who'); who.src = `art/characters/${encodeURIComponent(val(rec, 'ID'))}.webp`; who.alt = ''; who.onerror = () => who.remove(); stage.appendChild(who); stage.appendChild(tileEl({ name: val(rec, 'Name'), kind: deck.length + ' cards', text: val(rec, 'Text') }));
@@ -544,7 +547,7 @@ function renderPreview() {
   else if (kind === 'setting') stage.appendChild(tileEl({ big: val(rec, 'Value'), name: val(rec, 'Setting').replace(/([a-z])([A-Z])/g, '$1 $2'), kind: 'Setting', text: val(rec, 'What it does') }));
   else stage.appendChild(tileEl({ name: val(rec, 'Name'), kind: kind === 'special' ? 'Special page · offered after a page' : 'Doctrine · lasts for the whole run', text: val(rec, 'Text') }));
 }
-function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r), armor: val(r, 'Calligraphy'), prowess: val(r, 'Prowess'), lasts: val(r, 'Lasts'), text: val(r, 'Text') }; }
+function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r), armor: val(r, 'Calligraphy'), prowess: val(r, 'Edge'), lasts: val(r, 'Lasts'), text: val(r, 'Text') }; }
 
 // ----- setup dialog -------------------------------------------------------------------------------------------
 function openSetup() {
