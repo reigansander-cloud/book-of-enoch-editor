@@ -157,7 +157,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .brush { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .brush button { border: 1px solid var(--line); background: var(--panel2); border-radius: 7px; padding: 3px 9px; font-size: 12.5px; }
 .brush button.on { border-color: var(--gold); background: var(--panelhi); color: var(--gold); }
-.cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .cells button { min-height: 52px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); font-size: 12px; line-height: 1.2; padding: 4px; color: var(--dim); }
 .cells button.ob { background: #40302a; color: #ffd9c4; border-color: #8d5340; } .cells button small { display: block; color: var(--gold); }
 .deck { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
@@ -184,6 +184,8 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .tips { display: grid; gap: 6px; } .tip .top { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid rgba(42,36,34,.35); padding-bottom: 9px; margin-bottom: 9px; } .tip .rev { font: 72px/.9 var(--title); min-width: 44px; text-align: center; } .tip .hand-of { color: #863e42; font: 18px/1.1 var(--title); }
 .tip .cost { font: 40px/1 var(--title); display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; } .tip .cost img { height: 44px; } .tip.small { background: #d9bd8c; border-width: 3px; padding: 6px 12px 11px; }
 .tip .say { white-space: pre-wrap; } .tip .w { margin-top: 7px; font-size: 15.5px; line-height: 1.25; } .tip .w b { color: #863e42; font-weight: 500; font-size: 17px; margin-right: 6px; } .tip hr { border: 0; border-top: 1px solid rgba(42,36,34,.25); margin: 11px 0 4px; }
+.say b.key { font-weight: 700; } .say .ab + .ab { margin-top: 11px; } .who { height: 340px; display: block; margin: 0 auto; }
+.ecard .tok { position: absolute; right: 12px; width: 42px; height: 42px; border-radius: 50%; background: #e8d3a8; border: 3px solid #201d1c; box-sizing: border-box; display: grid; place-items: center; } .ecard .tok img { width: 28px; height: 28px; object-fit: contain; } .ecard .tok span { position: absolute; left: -13px; bottom: -2px; font: 30px/1 var(--title); color: #e9dcc0; -webkit-text-stroke: 6px #201d1c; paint-order: stroke fill; }
 .sign { height: 1.2em; vertical-align: -.24em; margin: 0 1px; }
 .pair { display: flex; gap: 26px; align-items: flex-start; justify-content: center; flex-wrap: wrap; padding-top: 14px; }
 /* a page of the book */
@@ -193,7 +195,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .book .goal { display: flex; justify-content: center; align-items: center; gap: 12px; font: 66px/1 var(--title); margin: 8px 0 10px; } .book .goal img { height: 78px; } .book .goal b { color: #863e42; font-weight: 400; }
 .book .bar { position: relative; height: 13px; border: 3px solid #2a2422; border-radius: 7px; margin: 0 14px 30px; filter: url(#charcoal); } .book .ticks { position: relative; margin: -46px 17px 24px; height: 40px; } .book .ticks span { position: absolute; transform: translateX(-50%); font: 15px var(--title); border-left: 3px solid #2a2422; height: 21px; padding: 24px 0 0; margin-left: 0; } .book .ticks em { position: absolute; font-style: normal; left: -1px; top: 23px; transform: translateX(-50%); }
 .book .plate { width: 290px; display: block; margin: 0 auto; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 96px); gap: 9px; justify-content: center; background: #cdb98f; border: 4px solid #15100e; border-radius: 10px; padding: 14px; color: #2a2422; font-family: var(--serif); }
+.grid4 { display: grid; grid-template-columns: repeat(5, 96px); gap: 9px; justify-content: center; background: #cdb98f; border: 4px solid #15100e; border-radius: 10px; padding: 14px; color: #2a2422; font-family: var(--serif); }
 .grid4 .c { width: 96px; height: 96px; border: 3px solid #2a2422; border-radius: 9px; display: grid; place-items: center; text-align: center; font: 22px/1.05 var(--title); position: relative; } .grid4 .c small { font-size: 12px; display: block; } .grid4 .c.sealed { background: repeating-linear-gradient(45deg, rgba(42,36,34,.45) 0 3px, transparent 3px 11px); }
 .grid4 .pool { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 9px; font: 40px/1 var(--title); } .grid4 .pool img { height: 42px; } .grid4 .gain { display: inline-flex; align-items: center; gap: 4px; } .grid4 .gain img { height: 24px; }
 .grid4 .o { width: 90px; height: 90px; } .grid4 .o .ecard { transform: scale(.5); } .grid4 .c > .o { position: absolute; left: 0; top: 0; }
