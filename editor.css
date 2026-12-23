@@ -179,6 +179,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .ecard .shade { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 58%; border-radius: 0 0 13px 13px; background: linear-gradient(rgba(21,16,14,0), rgba(21,16,14,.72) 50%, rgba(21,16,14,.96)); }
 .ecard .foot { position: absolute; left: 8px; right: 8px; bottom: 14px; display: flex; justify-content: center; align-items: center; gap: 13px; font: 52px/1 var(--title); color: #e9dcc0; } .ecard .foot.many { font-size: 38px; gap: 9px; }
 .ecard .foot span { display: flex; align-items: center; gap: 6px; -webkit-text-stroke: 6px #201d1c; paint-order: stroke fill; } .ecard .foot img { height: 1.1em; } .ecard .foot .calligraphy { filter: brightness(2.6); } .ecard .foot .mar { filter: brightness(1.4); }
+.ecard.obs .blot { position: absolute; right: -13px; top: -16px; width: 100px; height: 119px; background: url(art/ui/badge_blot.webp) center / 100% 100%; } .ecard.obs .blot b { position: absolute; left: 0; width: 97%; top: 44.8%; transform: translateY(-50%); text-align: center; font: 44px/1 var(--title); color: #2a2422; }
 .ecard.obs .num { color: #e9dcc0; -webkit-text-stroke: 7px #15100e; paint-order: stroke fill; }
 /* the pop-up beside it */
 .tip { width: 330px; background: #e9dcc0; color: #2a2422; font: 500 18px/1.32 var(--serif); padding: 16px 18px; border: 4px solid #15100e; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
@@ -199,7 +200,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .book .plate { width: 290px; display: block; margin: 0 auto; }
 .grid4 { display: grid; grid-template-columns: repeat(5, 96px); gap: 9px; justify-content: center; background: #cdb98f; border: 4px solid #15100e; border-radius: 10px; padding: 14px; color: #2a2422; font-family: var(--serif); }
 .grid4 .c { width: 96px; height: 96px; border: 3px solid #2a2422; border-radius: 9px; display: grid; place-items: center; text-align: center; font: 22px/1.05 var(--title); position: relative; } .grid4 .c small { font-size: 12px; display: block; } .grid4 .c.sealed { background: repeating-linear-gradient(45deg, rgba(42,36,34,.45) 0 3px, transparent 3px 11px); }
-.grid4 .pool { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 9px; font: 40px/1 var(--title); } .grid4 .pool img { height: 42px; } .grid4 .gain { display: inline-flex; align-items: center; gap: 4px; } .grid4 .gain img { height: 24px; }
+.grid4 .pool { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 9px; font: 40px/1 var(--title); } .grid4 .pool img { height: 42px; } .grid4 .gain { display: inline-flex; align-items: center; gap: 4px; } .grid4 .gain img { height: 46px; }
 .grid4 .o { width: 90px; height: 90px; } .grid4 .o .ecard { transform: scale(.5); } .grid4 .c > .o { position: absolute; left: 0; top: 0; }
 .tile h3 { font-weight: 400; font-size: 23px; line-height: 1.15; } .tile { width: 340px; font-size: 18px; line-height: 1.35; background: #e9dcc0; border: 4px solid #15100e; }
 .tile img.sign { width: auto; height: 1.2em; } .tile .big { font: 54px/1.1 var(--title); color: #863e42; }
@@ -214,4 +215,4 @@ fieldset { min-width: 0; } .f input, .f select, .f textarea { min-width: 0; widt
 @media (max-width: 1800px) { #tabs .count { display: none; } #hud .btn { padding: 6px 9px; } .brand { font-size: 16px; letter-spacing: 1px; } }
 @media (max-width: 1500px) { #conn { max-width: 9px; } #tabs button { padding: 0 6px 12px; font-size: 13px; } }
 .ecard .strip { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 26px; background: rgba(32,29,28,.72); border-radius: 0 0 13px 13px; color: #e9dcc0; font: 15px/25px var(--title); text-align: center; }
-.grid4 .c img.strike { width: 46px; height: 46px; display: block; margin: 0 auto 2px; }
+.grid4 .c img.sign { width: 58px; height: 48px; object-fit: contain; display: block; margin: 0 auto 2px; } .grid4 .c > div:not(.o) > img.sign:not(:only-child) { width: 42px; height: 36px; }

@@ -78,7 +78,7 @@ function cardEl(c) {
 }
 function obsEl(o) {
   const el = document.createElement('div'); el.className = 'ecard square obs'; const n = Math.abs(+o.strength || 0);
-  el.innerHTML = `<div class="face"><div class="pic" style="position:absolute;inset:0;${ownPic(o.name)}"></div></div><div class="band" style="font-size:${o.name.length > 15 ? 16 : 19}px">${esc(o.name || '(no name)')}</div><div class="edge"></div>${footHtml([['mar', n]])}`;
+  el.innerHTML = `<div class="face"><div class="pic" style="position:absolute;inset:0;${ownPic(o.name)}"></div></div><div class="edge"></div><div class="blot"><b>−${n}</b></div>`;
   return el;
 }
 
@@ -117,7 +117,7 @@ function gridEl(spaces, obs, strength, ink) {
   const el = document.createElement('div'); el.className = 'grid4'; if (ink != null) el.innerHTML = `<div class="pool"><img src="art/ui/ink.webp" alt="Ink">${esc(ink)}</div>`;
   CELLS.forEach(c => {
     const s = spaces[c] || {}, d = document.createElement('div'); d.className = 'c' + (s.sealed ? ' sealed' : ''); d.title = c;
-    d.innerHTML = `<div>${[s.mult ? '×' + esc(s.mult) : '', s.strike ? '<img class="strike" src="art/ui/d3_3.webp" alt=""><small>Strike</small>' : '', s.gain ? `<span class="gain">+${esc(s.gain)}<img src="art/ui/ink.webp" alt="Ink"></span>` : '', s.flat ? `<small>${esc(s.flat.slice(1))} ${s.flat[0] === '+' ? 'dearer' : 'cheaper'}</small>` : '', s.discovery ? '<small>discovery</small>' : '', s.marked ? '<small>marked</small>' : '', s.sealed ? '<small>sealed</small>' : ''].join('')}</div>`;
+    d.innerHTML = `<div>${[s.mult === '2' ? '<img class="sign" src="art/ui/times2.webp" alt="×2">' : s.mult ? '×' + esc(s.mult) : '', s.strike ? '<img class="sign" src="art/ui/strike.webp" alt="Strike">' : '', s.gain ? `<span class="gain">${'<img src="art/ui/ink.webp" alt="Ink">'.repeat(Math.min(3, +s.gain || 1))}</span>` : '', s.flat ? `<small>${esc(s.flat.slice(1))} ${s.flat[0] === '+' ? 'dearer' : 'cheaper'}</small>` : '', s.discovery ? '<small>discovery</small>' : '', s.marked ? '<small>marked</small>' : '', s.sealed ? '<small>sealed</small>' : ''].join('')}</div>`;
     if (obs[c]) { const o = document.createElement('div'); o.className = 'o'; o.appendChild(obsEl({ name: obs[c], strength: strength(obs[c]) })); d.appendChild(o); }
     el.appendChild(d);
   });
