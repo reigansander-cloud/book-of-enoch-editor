@@ -50,7 +50,7 @@ function picStyle(id, pic, small) { return +pic >= 26 && +pic <= 2850 ? (small ?
 
 // ----- the line round a card: its own dark colour, the same as in the game (Look.Edge); the plain tablet's is black -----
 const EDGES = ['6e1423', '14406b', '1d5230', '4b2270', '0f5a5e', '7a2452', '2c2f7d', '4a5a1a', '7d2f14', '35506b', '5a1f3f', '0f4a3c'];
-function edgeOf(id) { if (id === 'D-0001') return '#15100e'; let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return '#' + EDGES[h % EDGES.length]; }
+function edgeOf(id) { if (id === 'D-0001' || id === 'D-0191') return '#15100e'; let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return '#' + EDGES[h % EDGES.length]; }
 
 /** What lies on a card: each icon beside its number, along the foot, over a deep shadow. */
 function footHtml(l) { return l.length ? `<div class="shade"></div><div class="foot${l.length > 1 ? ' many' : ''}">${l.map(([i, n]) => `<span><img class="${i}" src="art/ui/${i}.webp" alt="${i}">${esc(n)}</span>`).join('')}</div>` : ''; }
@@ -61,7 +61,7 @@ function cardEl(c) {
   el.className = 'ecard' + (sq ? ' square' : '');
   // (on the page the picture is cut to a square: the middle, a little above centre)
   const inner = sq && +c.pic ? `<div class="pic" style="position:absolute;left:0;width:100%;height:150%;top:-17%;${st}"></div>` : `<div class="pic" style="position:absolute;inset:0;${st}"></div>`;
-  let h = `<div class="face">${st ? inner : ''}</div><div class="edge" style="border-color:${edgeOf(c.id)}${c.id === 'D-0001' ? '' : ';border-width:9px'}"></div>${st ? '' : `<div class="words">${esc(c.name || '(no name)')}</div>`}`;
+  let h = `<div class="face">${st ? inner : ''}</div><div class="edge" style="border-color:${edgeOf(c.id)}${c.id === 'D-0001' || c.id === 'D-0191' ? '' : ';border-width:9px'}"></div>${st ? '' : `<div class="words">${esc(c.name || '(no name)')}</div>`}`;
   const cost = (x, y, s) => `<div class="num" style="left:${x}px;top:${y}px;font-size:${s}px">${esc(c.ink)}<img src="art/ui/ink.webp" alt="Ink"></div>`;
   if (c.vision) { const w = sq ? 110 : 130, bh = w * 256 / 379; h += `<img class="badge v" src="art/ui/badge_vision.webp" alt="">` + cost(-9 + w * .5, -12 + bh * .30, 32); }
   else {
