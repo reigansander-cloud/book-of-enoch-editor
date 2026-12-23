@@ -9,22 +9,24 @@ const SIGNS = [
   [/\b[Ii]nk\b/g, 'ink'], [/\bR(evelation|EVELATION)\b/g, 'revelation'],
   [/\b([Ww]eaken(s|ed|ing)?|[Dd]efac(e|es|ed|ing|ement|ements)|[Mm]ar(s|red|ring)?)\b/g, 'mar'], [/\b([Ii]lluminat(e|es|ed|ing)|illumination)\b/g, 'illuminate'],
   [/\bCoins?\b/g, 'coin'], [/\bProwess\b/g, 'prowess'], [/\bCalligraphy\b/g, 'calligraphy'], [/\bMist\b/g, 'mist'], [/\bDuration\b/g, 'duration'], [/\bRenewal\b/g, 'vitality'],
+  // CardSmith's own icons, for the words that have one there
+  [/\b(Invoke[ds]?|Exhaust(ed)?)\b/g, 'cs_exhaust'], [/\bInscribed\b/g, 'impact'], [/\bUpon Erasure\b/g, 'aftershock'], [/\bPlay this when\b/g, 'interrupt'], [/\b([Rr]ead(y|ied)|[Uu]nexhaust)\b/g, 'ready'],
 ];
 function signed(s) {
   let h = String(s).replace(/\brevelation\b/g, 'page');
-  SIGNS.forEach(([re, n], i) => { h = h.replace(re, w => `\u0001${i}${w}\u0002`); });
-  return esc(h).replace(/\u0001(\d)([^\u0002]*)\u0002/g, (_, i, w) => `<img class="sign" src="art/ui/${SIGNS[i][1]}.webp" alt="${w}" title="${w}">`);
+  SIGNS.forEach(([re, n], i) => { h = h.replace(re, w => `\u0001${String.fromCharCode(0xE000 + i)}${w}\u0002`); });
+  return esc(h).replace(/\u0001([\uE000-\uE0FF])([^\u0002]*)\u0002/g, (_, i, w) => { const n = SIGNS[i.charCodeAt(0) - 0xE000][1]; return `<img class="sign" src="art/ui/${n}.webp" alt="${w}" title="${w}">${n === 'interrupt' ? ' When' : ''}`; });
 }
 
-/** The rules on a card (Look.Rules): keywords in bold, room between abilities, the exhaust sign before an Invoke. */
+/** The rules on a card (Look.Rules): keywords in bold, room between abilities, and a word that has an icon in CardSmith is that icon. */
 function rulesHtml(s) {
   const keys = records('Words').map(r => val(r, 'Word')).filter(w => w && !/^(Coins?|Ink)$/.test(w)).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const re = new RegExp("\\bThe [A-Z][\\w’'-]*(?: (?:(?:of|the|and|in|from|beneath|behind) )*[A-Z][\\w’'-]*)*|\\b(" + (keys || '\u0000') + ')\\b', 'g');
-  const t = String(s).replace(/\b(Fee|Tribute) (\d+)\b(?! Coin)/g, '$1 $2 Coins').replace(re, (m, k) => k ? '\u0003' + m + '\u0004' : m).replace(/(^|\n|"|: )(?=\u0003Invoke)/g, '$1\u0005 ');
-  return signed(t).replace(/\u0003/g, '<b class="key">').replace(/\u0004/g, '</b>').replace(/\u0005/g, '<img class="sign" src="art/ui/exhaust.webp" alt="">').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
+  const t = String(s).replace(/\b(Fee|Tribute) (\d+)\b(?! Coin)/g, '$1 $2 Coins').replace(re, (m, k) => k ? '\u0003' + m + '\u0004' : m).replace(/\u0004:/g, ':\u0004');
+  return signed(t).replace(/\u0003/g, '<b class="key">').replace(/\u0004/g, '</b>').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
 }
 /** A keyword for the list of meanings: its sign, if it has one, and the word. */
-function keyHtml(w) { const icon = w === 'Invoke' ? 'exhaust' : /^(Fee|Tribute)$/.test(w) ? 'coin' : (SIGNS.find(([re]) => new RegExp(re.source).test(w)) || [])[1]; return (icon ? `<img class="sign" src="art/ui/${icon}.webp" alt=""> ` : '') + esc(w); }
+function keyHtml(w) { const icon = /^(Fee|Tribute)$/.test(w) ? 'coin' : (SIGNS.find(([re]) => new RegExp(re.source).test(w)) || [])[1]; return (icon ? `<img class="sign" src="art/ui/${icon}.webp" alt=""> ` : '') + esc(w); }
 
 // ----- the card's text as the player reads it (CardDef.Says) -----
 const REWORDS = [
@@ -50,6 +52,9 @@ function picStyle(id, pic, small) { return +pic >= 26 && +pic <= 2850 ? (small ?
 const EDGES = ['6e1423', '14406b', '1d5230', '4b2270', '0f5a5e', '7a2452', '2c2f7d', '4a5a1a', '7d2f14', '35506b', '5a1f3f', '0f4a3c'];
 function edgeOf(id) { if (id === 'D-0001') return '#15100e'; let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return '#' + EDGES[h % EDGES.length]; }
 
+/** What lies on a card: each icon beside its number, along the foot, over a deep shadow. */
+function footHtml(l) { return l.length ? `<div class="shade"></div><div class="foot${l.length > 1 ? ' many' : ''}">${l.map(([i, n]) => `<span><img class="${i}" src="art/ui/${i}.webp" alt="${i}">${esc(n)}</span>`).join('')}</div>` : ''; }
+
 /** c = { id, name, value, ink, pic, vision, square } */
 function cardEl(c) {
   const el = document.createElement('div'), sq = !!c.square, W = sq ? 180 : 200, st = picStyle(c.id, c.pic);
@@ -63,13 +68,13 @@ function cardEl(c) {
     const w = sq ? 92 : 112, bh = w * 256 / 195, n = String(c.value).replace('-', '−');
     h += `<img class="badge" src="art/ui/badge_inscription.webp" alt=""><div class="num" style="left:${-10 + w * .503}px;top:${-13 + bh * .352}px;font-size:${w * (n.length === 1 ? .52 : n.length === 2 ? .42 : .31)}px">${esc(n)}</div>` + cost(-10 + w * .5, -13 + bh * .645, w * .25);
   }
-  const signs = [/(^|\n)(\w[^\n:]*: )?Invoke\b/.test(c.text || '') || +c.prowess ? ['exhaust', ''] : 0, +c.prowess ? ['prowess', c.prowess] : 0, +c.armor ? ['calligraphy', c.armor] : 0, +c.lasts ? ['duration', c.lasts] : 0].filter(Boolean);
-  h += signs.map(([i, n], k) => `<div class="tok" style="top:${14 + k * 48}px"><img src="art/ui/${i}.webp" alt="${i}">${n ? `<span>${esc(n)}</span>` : ''}</div>`).join('');
+  if (/(^|\n)(\w[^\n:]*: )?Invoke\b/.test(c.text || '') || +c.prowess) h += '<div class="tok" style="top:14px"><img src="art/ui/exhaust.webp" alt="It can be Invoked"></div>';
+  h += footHtml([+c.prowess ? ['prowess', c.prowess] : 0, +c.armor ? ['calligraphy', c.armor] : 0, +c.lasts ? ['duration', c.lasts] : 0].filter(Boolean));
   el.innerHTML = h; return el;
 }
 function obsEl(o) {
   const el = document.createElement('div'); el.className = 'ecard square obs'; const n = Math.abs(+o.strength || 0);
-  el.innerHTML = `<div class="face"><div class="pic" style="position:absolute;inset:0;${ownPic(o.name)}"></div></div><div class="band" style="font-size:${o.name.length > 15 ? 16 : 19}px">${esc(o.name || '(no name)')}</div><div class="edge"></div><img class="token" src="art/ui/mar.webp" alt=""><div class="num" style="left:${n > 9 ? 116 : 108}px;top:112px;font-size:58px">−${n}</div>`;
+  el.innerHTML = `<div class="face"><div class="pic" style="position:absolute;inset:0;${ownPic(o.name)}"></div></div><div class="band" style="font-size:${o.name.length > 15 ? 16 : 19}px">${esc(o.name || '(no name)')}</div><div class="edge"></div>${footHtml([['mar', n]])}`;
   return el;
 }
 

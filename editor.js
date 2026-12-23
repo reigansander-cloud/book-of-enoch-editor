@@ -525,7 +525,7 @@ function renderPreview() {
   const kind = TABS[rec.tab].kind, cap = t => stage.appendChild(el('div', 'cap', t)), pair = (...l) => { const p = el('div', 'pair'); l.forEach(x => p.appendChild(x)); stage.appendChild(p); };
   if (kind === 'card') {
     const c = cardOf(rec), text = says(val(rec, 'Text'), c.vision);
-    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: list(val(rec, 'Tags')).filter(t => /^(Rune|Hieroglyph|Ogham|Sigil)$/.test(t)).join(' · '), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
+    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: [c.vision ? '' : 'Base ' + c.value, ...list(val(rec, 'Tags')).filter(t => /^(Rune|Hieroglyph|Ogham|Sigil)$/.test(t))].filter(Boolean).join(' · '), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
     cap('In the hand, and the pop-up when the mouse is over it.');
     if (!c.vision) { stage.appendChild(scaled(cardEl(Object.assign({}, c, { square: true })), 180, 180, _zoom * .9)); cap('On the page.'); } else cap(SET.stays.has(c.id) ? 'It never takes a space: it lies in the margin.' : 'It never takes a space: it does its work and is discarded.');
   } else if (kind === 'obs') {
