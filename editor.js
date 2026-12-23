@@ -544,7 +544,7 @@ function renderPreview() {
   else if (kind === 'setting') stage.appendChild(tileEl({ big: val(rec, 'Value'), name: val(rec, 'Setting').replace(/([a-z])([A-Z])/g, '$1 $2'), kind: 'Setting', text: val(rec, 'What it does') }));
   else stage.appendChild(tileEl({ name: val(rec, 'Name'), kind: kind === 'special' ? 'Special page · offered after a page' : 'Doctrine · lasts for the whole run', text: val(rec, 'Text') }));
 }
-function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r) }; }
+function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r), armor: val(r, 'Armor') }; }
 
 // ----- setup dialog -------------------------------------------------------------------------------------------
 function openSetup() {

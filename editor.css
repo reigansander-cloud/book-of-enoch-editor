@@ -176,7 +176,7 @@ dialog .msg.ok { color: var(--good); } dialog .msg.bad { color: var(--bad); }
 .num { position: absolute; transform: translate(-50%, -50%); font-family: var(--title); color: #2a2422; line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: .14em; }
 .num img { height: 1.12em; }
 .ecard.obs .face { filter: brightness(.82) saturate(.95); } .ecard.obs .band { position: absolute; left: 7px; right: 7px; top: 7px; height: 34px; background: rgba(32,29,28,.82); border-radius: 13px 13px 0 0; color: #e9dcc0; font: 19px/36px var(--title); text-align: center; white-space: nowrap; }
-.ecard.obs .token { position: absolute; left: 18px; top: 82px; height: 60px; filter: drop-shadow(0 0 2px #fff3d6) drop-shadow(0 0 7px #ffd9a0); }
+.ecard.obs .token { position: absolute; left: 18px; top: 82px; height: 60px; filter: drop-shadow(0 0 1.5px #ff4a3a) drop-shadow(0 0 6px #ff2a1c); }
 .ecard.obs .num { color: #e9dcc0; -webkit-text-stroke: 7px #15100e; paint-order: stroke fill; }
 /* the pop-up beside it */
 .tip { width: 330px; background: #e9dcc0; color: #2a2422; font: 500 18px/1.32 var(--serif); padding: 16px 18px; border: 4px solid #15100e; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
@@ -206,3 +206,4 @@ fieldset { min-width: 0; } .f input, .f select, .f textarea { min-width: 0; widt
 #top { gap: 12px; } #tabs { scrollbar-width: none; min-width: 0; } #tabs button { padding: 0 8px 12px; gap: 5px; font-size: 13.5px; } #conn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; } #conn::before { flex: none; } #hud { gap: 7px; flex: none; }
 @media (max-width: 1800px) { #tabs .count { display: none; } #hud .btn { padding: 6px 9px; } .brand { font-size: 16px; letter-spacing: 1px; } }
 @media (max-width: 1500px) { #conn { max-width: 9px; } #tabs button { padding: 0 6px 12px; font-size: 13px; } }
+.ecard .strip { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 26px; background: rgba(32,29,28,.72); border-radius: 0 0 13px 13px; color: #e9dcc0; font: 15px/25px var(--title); text-align: center; }

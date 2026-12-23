@@ -48,6 +48,7 @@ function cardEl(c) {
     const w = sq ? 92 : 112, bh = w * 256 / 195, n = String(c.value).replace('-', '−');
     h += `<img class="badge" src="art/ui/badge_inscription.webp" alt=""><div class="num" style="left:${-10 + w * .503}px;top:${-13 + bh * .352}px;font-size:${w * (n.length === 1 ? .52 : n.length === 2 ? .42 : .31)}px">${esc(n)}</div>` + cost(-10 + w * .5, -13 + bh * .645, w * .25);
   }
+  if (+c.armor && !sq) h = h.replace('<div class="edge">', `<div class="strip">Armor ${esc(c.armor)}</div><div class="edge">`);
   el.innerHTML = h; return el;
 }
 function obsEl(o) {
