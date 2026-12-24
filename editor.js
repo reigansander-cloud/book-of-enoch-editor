@@ -561,7 +561,10 @@ async function pickPrivate(f) {
 function privateBox(rec) {
   const o = PRIVATE && TABS[rec.tab].kind === 'card' && PRIVATE[val(rec, 'ID')]; if (!o) return null;
   const d = document.createElement('details'); d.className = 'clarify'; d.open = privateBox.open !== false; d.ontoggle = () => { privateBox.open = d.open; }; const br = s => esc(s).replace(/\n/g, '<br>');
-  d.innerHTML = `<summary>Inspiration (only you see this)</summary><ul><li><b>${esc(o.name)}</b> · ${esc(o.game)}</li><li>${o.facts.map(f => `${esc(f[0])}: <b>${esc(f[1])}</b>`).join(' · ')}</li>${o.text ? `<li>${br(o.text)}</li>` : ''}${o.note ? `<li>${br(o.note)}</li>` : ''}${o.flavor ? `<li><i>${br(o.flavor)}</i></li>` : ''}${/^https:\/\//.test(o.link || '') ? `<li><a href="${esc(o.link)}" target="_blank" rel="noreferrer">Its page</a></li>` : ''}</ul>`; return d;
+  d.innerHTML = `<summary>Inspiration (only you see this)</summary><ul><li><b>${esc(o.name)}</b> · ${esc(o.game)}</li><li>${o.facts.map(f => `${esc(f[0])}: <b>${esc(f[1])}</b>`).join(' · ')}</li>${o.text ? `<li>${br(o.text)}</li>` : ''}${o.note ? `<li>${br(o.note)}</li>` : ''}${o.flavor ? `<li><i>${br(o.flavor)}</i></li>` : ''}${/^https:\/\//.test(o.link || '') ? `<li><a href="${esc(o.link)}" target="_blank" rel="noreferrer">Its page</a></li>` : ''}</ul>`;
+  // a card that came with its CardSmith entry is drawn whole, by CardSmith's own code
+  if (o.card) import('./cardsmith/draw.js').then(m => m.drawCard(o.card, o.color)).then(c => { const clan = (o.facts.find(f => f[0] === 'Clan') || [])[1]; c.className = 'smith'; d.querySelector('ul').innerHTML = `<li><b>${esc(o.name)}</b> · ${esc(o.game)}${clan ? ' · ' + esc(clan) : ''}</li>`; d.appendChild(c); }).catch(() => { /* the words stay */ });
+  return d;
 }
 function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r), armor: val(r, 'Calligraphy'), prowess: val(r, 'Edge'), lasts: val(r, 'Lasts'), text: val(r, 'Text') }; }
 

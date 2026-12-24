@@ -216,3 +216,4 @@ fieldset { min-width: 0; } .f input, .f select, .f textarea { min-width: 0; widt
 @media (max-width: 1500px) { #conn { max-width: 9px; } #tabs button { padding: 0 6px 12px; font-size: 13px; } }
 .ecard .strip { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 26px; background: rgba(32,29,28,.72); border-radius: 0 0 13px 13px; color: #e9dcc0; font: 15px/25px var(--title); text-align: center; }
 .grid4 .c img.sign { width: 58px; height: 48px; object-fit: contain; display: block; margin: 0 auto 2px; } .grid4 .c > div:not(.o) > img.sign:not(:only-child) { width: 42px; height: 36px; }
+.smith { display: block; width: 100%; max-width: 360px; height: auto; margin: 10px auto 4px; border-radius: 8px; }
