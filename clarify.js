@@ -2,8 +2,8 @@
 // game's own data (editor_data.js): how an unclear text was read, what kind of card it is, and what each of its keywords means.
 'use strict';
 
-const E = window.ENOCH || { effects: {}, why: {}, reads: {}, broken: [], visions: [], stays: [], placed: [], offpage: [], specialPages: [], made: [], snapshot: {} };
-const SET = {}; ['broken', 'visions', 'stays', 'placed', 'offpage', 'made', 'specialPages'].forEach(k => { SET[k] = new Set(E[k]); });
+const E = window.ENOCH || { effects: {}, why: {}, reads: {}, broken: [], visions: [], stays: [], placed: [], seated: [], offpage: [], specialPages: [], made: [], snapshot: {} };
+const SET = {}; ['broken', 'visions', 'stays', 'placed', 'seated', 'offpage', 'made', 'specialPages'].forEach(k => { SET[k] = new Set(E[k]); });
 
 /** The keywords in a text, as the game's pop-up finds them (Glossary.In). */
 const EVERYDAY = ['Inscribed', 'Invoke', 'Illuminate', 'Scrape', 'Clear', 'Compose', 'Enduring'];
@@ -32,8 +32,8 @@ function clarifyBox(rec) {
     const id = val(rec, 'ID'), text = val(rec, 'Text');
     if (E.reads[id]) li(`<b>How the game reads it:</b> ${esc(E.reads[id])}`, 'note');
     if (isVision(rec)) {
-      li('<b>Vision</b> — it has no Revelation, so it takes no space.' + (SET.stays.has(id) ? ' It lies in the margin until the page ends, because it still has something to do.' : ' It does its work at once and goes to the discard pile.'));
-      if (SET.placed.has(id)) li('Its words speak of a place ("this row"), so you choose which space it is read from.');
+      li('<b>Vision</b> — it has no Revelation, so nothing can deface it.' + (SET.seated.has(id) ? ' It is a <b>Lasting Vision</b>: it is played onto a space, fills it, and stays until the page ends. It counts toward a full row or column.' : SET.stays.has(id) ? ' It is an <b>Alteration Vision</b>: it is given to a card and stays with it.' : ' It does its work at once and goes to the discard pile. It takes no space.'));
+      if (SET.placed.has(id) && !SET.seated.has(id)) li('Its words speak of a place ("this row"), so you choose which space it is read from.');
     } else if (val(rec, 'Role') === 'Inscription') li('<b>Inscription</b> — it is placed on a space and adds its Revelation. At 0 it is discarded.');
     if (SET.offpage.has(id)) li('It can answer from your hand or a pile, without being on the page.');
     if (/\bInvoke\b/.test(text)) li('<b>Invoke</b> — used by choice, once, from the placement after it lands (unless its text says otherwise). The card glows while it is ready, and turns on its side once used.');

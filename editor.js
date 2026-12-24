@@ -449,7 +449,7 @@ function renderForm() {
   const top = fieldset(form, 'Row');
   top.appendChild(statusField(rec));
   const mb = mappingBox(rec); if (mb) top.appendChild(mb);
-  const cb = clarifyBox(rec); if (cb) top.appendChild(cb);
+  const cb = clarifyBox(rec); if (cb) top.appendChild(cb); const pb = privateBox(rec); if (pb) top.appendChild(pb);
   // your own words on how it should work, for Claude to build from: never shown on the card or in the game
   if (H(rec.tab, CLAR) >= 0) { const c = field(rec, CLAR, 'Your clarification', { long: true, rows: 3, hint: 'How this should work where its wording could be read more than one way. Never shown in the game. Saving marks the row Update, so it gets built.' }); c.classList.add('clar'); top.appendChild(c); }
   const h = rec.tab, rows = (f, n, ...l) => { const r = el('div', 'row' + n); l.forEach(x => r.appendChild(x)); f.appendChild(r); };
@@ -528,9 +528,9 @@ function renderPreview() {
   const kind = TABS[rec.tab].kind, cap = t => stage.appendChild(el('div', 'cap', t)), pair = (...l) => { const p = el('div', 'pair'); l.forEach(x => p.appendChild(x)); stage.appendChild(p); };
   if (kind === 'card') {
     const c = cardOf(rec), text = says(val(rec, 'Text'), c.vision);
-    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: [c.vision ? '' : 'Base ' + c.value, ...list(val(rec, 'Tags')).filter(t => /^(Rune|Hieroglyph|Ogham|Sigil)$/.test(t))].filter(Boolean).join(' · '), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
+    pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: [whatIs(c), c.vision ? '' : 'Base ' + c.value, ...list(val(rec, 'Tags')).filter(t => /^(Rune|Hieroglyph|Ogham|Sigil)$/.test(t))].filter(Boolean).join(' · '), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
     cap('In the hand, and the pop-up when the mouse is over it.');
-    if (!c.vision) { stage.appendChild(scaled(cardEl(Object.assign({}, c, { square: true })), 180, 180, _zoom * .9)); cap('On the page.'); } else cap(SET.stays.has(c.id) ? 'It never takes a space: it lies in the margin.' : 'It never takes a space: it does its work and is discarded.');
+    if (!c.vision || SET.seated.has(c.id)) { stage.appendChild(scaled(cardEl(Object.assign({}, c, { square: true })), 180, 180, _zoom * .9)); cap('On the page.'); } else cap(SET.stays.has(c.id) ? 'It takes no space: it is given to a card.' : 'It takes no space: it does its work and is discarded.');
   } else if (kind === 'obs') {
     const n = val(rec, 'Strength') || 0; pair(scaled(obsEl({ name: val(rec, 'Name'), strength: n }), 180, 180, _zoom * 1.3), tipEl({ name: val(rec, 'Name'), under: 'Blot', value: '−' + n, text: 'Mar it to bring it closer to 0. At 0 it is discarded, and its space is free.', words: [['Counts as', `costing ${Math.ceil(n / 2)} Ink.`]] }));
   } else if (kind === 'page') {
@@ -546,6 +546,22 @@ function renderPreview() {
   } else if (kind === 'disc') stage.appendChild(tileEl({ big: (val(rec, 'Multiplier') === 'strike' ? 'Strike' : '×' + (val(rec, 'Multiplier') || 1)) + (+val(rec, 'Added') ? (+val(rec, 'Added') > 0 ? ' +' : ' −') + Math.abs(+val(rec, 'Added')) : ''), name: val(rec, 'Name'), kind: 'Discovery · Ink cost of a card placed there' + (+val(rec, 'Ink') ? ` · gives ${val(rec, 'Ink')} Ink` : ''), text: val(rec, 'Text') }));
   else if (kind === 'setting') stage.appendChild(tileEl({ big: val(rec, 'Value'), name: val(rec, 'Setting').replace(/([a-z])([A-Z])/g, '$1 $2'), kind: 'Setting', text: val(rec, 'What it does') }));
   else stage.appendChild(tileEl({ name: val(rec, 'Name'), kind: kind === 'special' ? 'Special page · offered after a page' : 'Doctrine · lasts for the whole run', text: val(rec, 'Text') }));
+}
+/** What it is, as the game's pop-up says under the name. */
+function whatIs(c) { return !c.vision ? 'Inscription' : SET.seated.has(c.id) ? 'Lasting Vision' : SET.stays.has(c.id) ? 'Alteration Vision' : 'Instant Vision'; }
+/** The owner's private notes on a card. They live in this browser only: the file is not part of the site. */
+let PRIVATE = null;
+function readPrivate(t) { try { const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return Object.values(o).some(x => x && x.facts) ? o : null; } catch (e) { return null; } }
+async function loadPrivate() { try { const r = await (await caches.open(BOX)).match('private-notes'); PRIVATE = r ? await r.json() : null; } catch (e) { /* private window */ } }
+async function pickPrivate(f) {
+  const msg = $('#setMsg'), o = f && readPrivate(await f.text()); if (!o) { msg.textContent = 'That is not the private notes file (Editor/inspiration.js).'; msg.className = 'msg bad'; return; }
+  PRIVATE = o; try { const c = await caches.open(BOX); await c.put('private-notes', new Response(JSON.stringify(o))); } catch (e) { /* this visit only */ }
+  msg.textContent = `Private notes for ${Object.keys(o).length} cards. Only this browser has them.`; msg.className = 'msg ok'; renderForm();
+}
+function privateBox(rec) {
+  const o = PRIVATE && TABS[rec.tab].kind === 'card' && PRIVATE[val(rec, 'ID')]; if (!o) return null;
+  const d = document.createElement('details'); d.className = 'clarify'; d.open = privateBox.open !== false; d.ontoggle = () => { privateBox.open = d.open; }; const br = s => esc(s).replace(/\n/g, '<br>');
+  d.innerHTML = `<summary>Inspiration (only you see this)</summary><ul><li><b>${esc(o.name)}</b> · ${esc(o.game)}</li><li>${o.facts.map(f => `${esc(f[0])}: <b>${esc(f[1])}</b>`).join(' · ')}</li>${o.text ? `<li>${br(o.text)}</li>` : ''}${o.note ? `<li>${br(o.note)}</li>` : ''}${o.flavor ? `<li><i>${br(o.flavor)}</i></li>` : ''}${/^https:\/\//.test(o.link || '') ? `<li><a href="${esc(o.link)}" target="_blank" rel="noreferrer">Its page</a></li>` : ''}</ul>`; return d;
 }
 function cardOf(r) { return { id: val(r, 'ID'), name: val(r, 'Name'), value: val(r, 'Revelation') || 0, ink: val(r, 'Ink') || 0, pic: val(r, 'Picture'), vision: isVision(r), armor: val(r, 'Calligraphy'), prowess: val(r, 'Edge'), lasts: val(r, 'Lasts'), text: val(r, 'Text') }; }
 
@@ -588,6 +604,7 @@ async function start() {
   $('#settings').onclick = openSetup;
   $('#setTest').onclick = testSetup;
   $('#setClose').onclick = () => $('#setup').close();
+  $('#setPrivate').onchange = e => pickPrivate(e.target.files[0]); await loadPrivate();
   $('#setLocal').onclick = () => { S.local = true; saveStore(); $('#setup').close(); reload(true); };
   $('#artClose').onclick = () => $('#artPick').close();
   $('#zoomIn').onclick = () => { _zoom = Math.min(1.3, _zoom + 0.1); renderPreview(); };

@@ -2,3 +2,5 @@
 first_fill.json
 last_pull.txt
 *.xlsx
+# PRIVATE: the source cards (names and texts of other games). Never commit it.
+inspiration.js
