@@ -8,6 +8,8 @@ const STORE = 'enoch-editor-v1';
 // ----- what each tab is -----------------------------------------------------------------------------------
 // (each page has one colour, the same as its tab in the sheet)
 const TABS = {
+  // the old game's cards that don't work in the new one (Crawl), to be gone through; the first rows are the rules that settle many at once
+  'Flagged': { label: 'Flagged', id: 'ID', title: 'Name', kind: 'flag', color: '#d8a13a', lock: true },
   'Cards': { label: 'Cards', id: 'ID', title: 'Name', kind: 'card', color: '#c2321f' },
   'Other cards': { label: 'Other cards', id: 'ID', title: 'Name', kind: 'card', color: '#c77f2a' },
   'Blots': { label: 'Blots', id: 'Name', title: 'Name', kind: 'obs', color: '#7d6bb3', lock: true },
@@ -241,6 +243,10 @@ function chipDefs() {
   const defs = [];
   const statuses = [...new Set(recs.map(r => val(r, 'Status')).filter(Boolean))];
   if (statuses.length) defs.push({ key: 'Status', values: statuses, color: v => STATUS_COLOR[v] });
+  if (TABS[S.tab].kind === 'flag') {
+    const n = {}; recs.forEach(r => { if (!isRule(r)) list(val(r, 'Reason')).forEach(x => { n[x] = (n[x] || 0) + 1; }); }); const by = h => { const k = {}; recs.forEach(r => { const v = val(r, h); if (v) k[v] = (k[v] || 0) + 1; }); return Object.keys(k).sort((a, b) => k[b] - k[a]); };
+    defs.push({ key: 'flag', label: 'What to go through', values: ['Rules (settle these first)', 'Only one reason', 'First draft complete', 'Needs your words'] }); defs.push({ key: 'reason', label: 'Reason', values: Object.keys(n).sort((a, b) => n[b] - n[a]), show: v => `${v} ${n[v]}` }); defs.push({ key: 'Class', label: 'Character', values: by('Class') });
+  }
   if (TABS[S.tab].kind === 'card') {
     const by = h => { const n = {}; recs.forEach(r => { const v = val(r, h); if (v) n[v] = (n[v] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a]); };
     defs.push({ key: 'what', label: 'What it is', values: S.tab === 'Cards' ? ['Inscription', 'Vision', 'No effect', 'Left out for now'] : ['Vision', 'Left out for now'] });
@@ -265,7 +271,9 @@ function visibleRecords() {
   const q = S.filter.trim().toLowerCase();
   return records(S.tab).filter(r => {
     for (const [k, v] of Object.entries(S.chips)) {
-      if (k === 'what') { const id = val(r, 'ID'); if (!({ Inscription: () => !isVision(r), Vision: () => isVision(r), 'No effect': () => /^(No (effect|ability)\.)?$/.test(val(r, 'Text')), 'Left out for now': () => SET.broken.has(id) })[v]()) return false; }
+      if (k === 'reason') { if (!list(val(r, 'Reason')).includes(v)) return false; }
+      else if (k === 'flag') { if (!(v[0] === 'R' ? isRule(r) : !isRule(r) && (v[0] === 'O' ? list(val(r, 'Reason')).length === 1 : v[0] === 'F' ? val(r, 'First draft') === 'Complete' : val(r, 'First draft') !== 'Complete'))) return false; }
+      else if (k === 'what') { const id = val(r, 'ID'); if (!({ Inscription: () => !isVision(r), Vision: () => isVision(r), 'No effect': () => /^(No (effect|ability)\.)?$/.test(val(r, 'Text')), 'Left out for now': () => SET.broken.has(id) })[v]()) return false; }
       else if (val(r, k) !== v) return false;
     }
     if (!q) return true;
@@ -276,6 +284,7 @@ function itemTitle(r) { const cfg = TABS[r.tab]; return val(r, cfg.title) || val
 function itemSub(r) {
   switch (TABS[r.tab].kind) {
     case 'card': return [isVision(r) ? 'Vision' : val(r, 'Revelation') + ' Revelation', val(r, 'Ink') + ' Ink', val(r, 'Class')].join(' · ');
+    case 'flag': return isRule(r) ? 'Rule · ' + val(r, 'Reason') : val(r, 'Reason') + (val(r, 'Class') ? ' · ' + val(r, 'Class') : '');
     case 'obs': return '−' + val(r, 'Strength') + (val(r, 'Tags') ? ' · ' + val(r, 'Tags') : '');
     case 'page': return `Reach ${val(r, 'Target')} with ${val(r, 'Ink')} Ink` + (val(r, 'Pages of the run') ? ' · page ' + val(r, 'Pages of the run') : '');
     case 'word': return val(r, 'Meaning');
@@ -284,8 +293,11 @@ function itemSub(r) {
     default: return val(r, 'Text');
   }
 }
+/** A row of the Flagged page that is a rule for many cards, not a card. */
+function isRule(r) { return val(r, 'ID').startsWith('RULE-'); }
 function thumbHtml(r) {
   const kind = TABS[r.tab].kind;
+  if (kind === 'flag') { const c = isRule(r) ? null : cardById(val(r, 'ID')); return c ? thumbHtml(c) : ''; }
   if (kind === 'card') { const st = picStyle(val(r, 'ID'), val(r, 'Picture'), true); return st ? `<div class="thumb pic" style="${st}"></div>` : '<div class="thumb none">?</div>'; }
   if (kind === 'obs') return `<div class="thumb pic" style="${ownPic(val(r, 'Name'))}"></div>`;
   if (kind === 'page') return `<div class="thumb pic" style="background-image:url(art/pages/${encodeURIComponent(val(r, 'Name').toLowerCase().replace(/ /g, '_'))}.webp);background-size:cover;background-position:50%"></div>`;
@@ -329,7 +341,7 @@ const FRESH = {
   disc: () => ({ Name: 'New Discovery', Multiplier: '1', Added: '0' }), word: () => ({ Word: 'New word' }), character: () => ({ ID: 'new', Name: 'New Character', Deck: '', 'Unlock need': '0' }),
 };
 function newItem() {
-  const cfg = TABS[S.tab]; if (cfg.kind === 'setting') { toast('A new setting has to be built into the game first. Ask Claude.'); return; }
+  const cfg = TABS[S.tab]; if (cfg.kind === 'flag') { toast('This page lists the old cards that need a new wording. Make new cards on the Cards page.'); return; } if (cfg.kind === 'setting') { toast('A new setting has to be built into the game first. Ask Claude.'); return; }
   const ref = S.tab + '#new' + Date.now();
   const values = Object.assign({ Status: 'Update' }, FRESH[cfg.kind] ? FRESH[cfg.kind]() : { [cfg.title]: 'New ' + cfg.label.replace(/s$/, '') });
   S.drafts[ref] = { tab: S.tab, row: 0, match: null, values }; S.chips = {}; S.filter = ''; $('#search').value = '';
@@ -372,7 +384,7 @@ function statusField(rec) {
   ['Good', 'Update', 'Delete', 'Idea', ...(['Review', 'New', 'Converted'].includes(cur) ? [cur] : [])].forEach(s => {
     const b = el('button', s === cur ? 'on' : '', esc(s));
     if (s === cur) b.style.background = STATUS_COLOR[s];
-    b.title = { Good: 'In the game as written', Update: 'Changed: needs implementing in the game', Delete: 'Leave it out of the game', Idea: 'Not in the game yet: left out when the sheet is brought in' }[s] || '';
+    b.title = (rec.tab === 'Flagged' ? { Good: 'Settled: it is in the new game with this wording', Update: 'Decided: build it with this wording', Delete: 'Leave it out of the new game', Idea: 'Decide later' } : null)?.[s] || { Good: 'In the game as written', Update: 'Changed: needs implementing in the game', Delete: 'Leave it out of the game', Idea: 'Not in the game yet: left out when the sheet is brought in' }[s] || '';
     b.onclick = () => { setVal(rec.ref, 'Status', s); renderForm(); };
     pick.appendChild(b);
   });
@@ -409,7 +421,7 @@ function obstructionsField(rec) {
   });
   box.appendChild(grid); box.appendChild(el('div', 'hint', 'As text: ' + esc(val(rec, 'Blots') || '(none)'))); return box;
 }
-function cardById(id) { return ['Cards', 'Other cards'].map(t => { for (const r of index(t).m.values()) if (r.base.ID === id) return record(r.ref); return null; }).find(Boolean) || null; }
+function cardById(id) { for (const t of ['Cards', 'Other cards']) { const x = index(t); if (!x.id) { x.id = new Map(); for (const r of x.m.values()) if (!x.id.has(r.base.ID)) x.id.set(r.base.ID, r.ref); } if (x.id.has(id)) return record(x.id.get(id)); } return null; }
 function goTo(id) { const c = cardById(id); if (c) openTab(c.tab, c.ref); }
 /** A character's starting deck: click a card to take it out, search to add one. */
 function deckField(rec) {
@@ -424,7 +436,7 @@ function readOnly(parent, label, text) { if (!text) return; const b = el('div', 
 
 /** What the game has for this row, and whether it has changed since. */
 function mappingBox(rec) {
-  const cfg = TABS[rec.tab], id = val(rec, cfg.id), was = snapRow(rec.tab, id) || (cfg.kind === 'card' ? snapRow(rec.tab === 'Cards' ? 'Other cards' : 'Cards', id) : null), line = E.effects[id], b = el('div', 'mapping');
+  if (TABS[rec.tab].kind === 'flag') return null; const cfg = TABS[rec.tab], id = val(rec, cfg.id), was = snapRow(rec.tab, id) || (cfg.kind === 'card' ? snapRow(rec.tab === 'Cards' ? 'Other cards' : 'Cards', id) : null), line = E.effects[id], b = el('div', 'mapping');
   const skip = new Set(['Status', CLAR, 'Notes']), diff = was ? Object.keys(was).filter(h => !skip.has(h) && h in rec.cur && String(was[h]) !== val(rec, h)) : [], since = diff.length ? ` — <span class="danger">changed since: ${esc(diff.join(', '))}</span>` : '';
   if (!was) { b.classList.add('none'); b.innerHTML = '<b>Not in the game yet.</b> Mark it <i>Update</i> and ask Claude to implement the sheet; its effect gets built then.'; }
   else if (cfg.kind === 'card' && SET.broken.has(id)) { b.classList.add('none'); b.innerHTML = `<b>Left out of the game for now.</b>${since}${E.why[id] ? '<br>What it needs: ' + esc(E.why[id]) : ''}`; }
@@ -449,12 +461,20 @@ function renderForm() {
   const top = fieldset(form, 'Row');
   top.appendChild(statusField(rec));
   const mb = mappingBox(rec); if (mb) top.appendChild(mb);
-  const cb = clarifyBox(rec); if (cb) top.appendChild(cb); const pb = privateBox(rec); if (pb) top.appendChild(pb);
+  const cb = cfg.kind === 'flag' ? null : clarifyBox(rec); if (cb) top.appendChild(cb); const pb = cfg.kind === 'flag' ? null : privateBox(rec); if (pb) top.appendChild(pb);
   // your own words on how it should work, for Claude to build from: never shown on the card or in the game
   if (H(rec.tab, CLAR) >= 0) { const c = field(rec, CLAR, 'Your clarification', { long: true, rows: 3, hint: 'How this should work where its wording could be read more than one way. Never shown in the game. Saving marks the row Update, so it gets built.' }); c.classList.add('clar'); top.appendChild(c); }
   const h = rec.tab, rows = (f, n, ...l) => { const r = el('div', 'row' + n); l.forEach(x => r.appendChild(x)); f.appendChild(r); };
   const locked = 'The game\'s rules go by this name. To rename it, ask Claude.';
-  if (cfg.kind === 'card') {
+  if (cfg.kind === 'flag') {
+    const rule = isRule(rec), f = fieldset(form, rule ? 'Rule' : 'New wording'); readOnly(f, 'What is in the way', val(rec, 'What is in the way'));
+    f.appendChild(field(rec, 'New text', rule ? 'What it should become (a suggestion: change it as you like)' : 'What the card does in the new game (a first draft: change it as you like)', { long: true, rows: 7, hint: rule ? 'Mark it <b>Update</b> once it is how you want it, and Claude rewrites every card it touches that way.' : 'Mark it <b>Update</b> once it is how you want it, or <b>Delete</b> to leave the card out. The rules at the top of the list settle many cards at once, so start there.' }));
+    if (!rule) {
+      const line = el('div', 'actions'); line.style.justifyContent = 'flex-start'; if (val(rec, 'Old text') && val(rec, 'New text') !== val(rec, 'Old text')) { const b = el('button', 'btn small', 'Start from the old text'); b.onclick = () => { setVal(rec.ref, 'New text', val(rec, 'Old text')); renderForm(); }; line.appendChild(b); }
+      const c = cardById(val(rec, 'ID')); if (c) { const b = el('button', 'btn small', 'Open the old card'); b.onclick = () => goTo(val(rec, 'ID')); line.appendChild(b); } list(val(rec, 'Reason')).forEach(x => { const r = records('Flagged').find(q => isRule(q) && val(q, 'Name') === x); if (r) { const b = el('button', 'btn small', 'Rule: ' + esc(x)); b.onclick = () => openTab('Flagged', r.ref); line.appendChild(b); } }); f.appendChild(line);
+      rows(f, 2, field(rec, 'New value', 'Value in the new game', { number: true, hint: '0 and an ability: a Vision' }), field(rec, 'First draft', 'First draft', { options: ['Complete', 'Needs your words'] }));
+    }
+  } else if (cfg.kind === 'card') {
     const f = fieldset(form, 'Card');
     rows(f, 2, field(rec, 'Name'), field(rec, 'ID', 'ID', { lock: true }));
     rows(f, 3, field(rec, 'Revelation', 'Revelation', { number: true, hint: '0 and an ability: a Vision' }), field(rec, 'Ink', 'Ink', { number: true }), field(rec, 'Calligraphy', 'Calligraphy', { number: true, hint: 'Cards played diagonally next to it gain this much' }));
@@ -492,7 +512,7 @@ function renderForm() {
   }
   if (H(h, 'Notes') >= 0) fieldset(form, 'Notes').appendChild(field(rec, 'Notes', 'For yourself; never in the game', { long: true, rows: 2 }));
   // anything else in the sheet
-  const shown = new Set([...form.querySelectorAll('[data-h]')].map(x => x.dataset.h).concat(['Status', 'Picture', 'Blots', 'Deck']));
+  const shown = new Set([...form.querySelectorAll('[data-h]')].map(x => x.dataset.h).concat(['Status', 'Picture', 'Blots', 'Deck'], cfg.kind === 'flag' ? tabData(h).headers.filter(x => x !== 'Notes' && x !== CLAR) : []));
   const rest = tabData(h).headers.filter(x => x && !shown.has(x));
   if (rest.length) { const f = fieldset(form, 'Other columns'); rest.forEach(x => f.appendChild(field(rec, x))); }
 }
@@ -526,6 +546,16 @@ function renderPreview() {
   const rec = S.ref ? record(S.ref) : null;
   if (!rec) { stage.appendChild(el('div', 'cap', 'The selected row appears here as it looks in the game.')); return; }
   const kind = TABS[rec.tab].kind, cap = t => stage.appendChild(el('div', 'cap', t)), pair = (...l) => { const p = el('div', 'pair'); l.forEach(x => p.appendChild(x)); stage.appendChild(p); };
+  if (kind === 'flag') {
+    // the old card, the new wording and the card it was drawn from, side by side
+    const c = isRule(rec) ? null : cardById(val(rec, 'ID')), box = el('div', 'compare'), col = (head, x) => { const d = el('div', 'cmp', `<h4>${head}</h4>`); d.appendChild(x); box.appendChild(d); };
+    if (isRule(rec)) { const n = val(rec, 'Name'), hit = records('Flagged').filter(r => !isRule(r) && list(val(r, 'Reason')).includes(n)); stage.appendChild(tileEl({ name: n, kind: 'Rule for ' + hit.length + ' cards', text: val(rec, 'New text') })); cap('Some of the cards it touches. Click one to open it.'); const l = el('div', 'deck'); l.style.width = '100%'; hit.sort((a, b) => list(val(a, 'Reason')).length - list(val(b, 'Reason')).length).slice(0, 12).forEach(r => { const x = el('div', 'dc', thumbHtml(r) + `<span>${esc(val(r, 'Name'))}<br><i>${esc(val(r, 'Old text').replace(/\n/g, ' '))}</i></span>`); x.onclick = () => openTab('Flagged', r.ref); l.appendChild(x); }); stage.appendChild(l); return; }
+    if (c) stage.appendChild(scaled(cardEl(cardOf(c)), 200, 300, _zoom * .6));
+    const v = val(rec, 'New value'), tip = (value, ink, text, under) => tipEl({ name: val(rec, 'Name'), under, value: +value ? value : null, ink, text });
+    col('In the new game', tip(v, null, val(rec, 'New text'), +v ? 'Inscription' : 'Vision')); 
+    const p = privateBox(rec); if (p) { p.open = true; col('Inspiration', p); }
+    col('In the old game', tip(val(rec, 'Revelation'), val(rec, 'Ink'), val(rec, 'Old text'), val(rec, 'Class'))); stage.appendChild(box); return;
+  }
   if (kind === 'card') {
     const c = cardOf(rec), text = says(val(rec, 'Text'), c.vision);
     pair(scaled(cardEl(c), 200, 300, _zoom * 1.25), tipEl({ name: c.name, under: [whatIs(c), c.vision ? '' : 'Base ' + c.value, ...list(val(rec, 'Tags')).filter(t => /^(Rune|Hieroglyph|Ogham|Sigil)$/.test(t))].filter(Boolean).join(' · '), value: c.vision ? null : c.value, ink: c.ink, armor: val(rec, 'Calligraphy'), text, words: wordsIn((c.vision ? 'Vision\n' : '') + text) }));
@@ -556,11 +586,11 @@ async function loadPrivate() { try { const r = await (await caches.open(BOX)).ma
 async function pickPrivate(f) {
   const msg = $('#setMsg'), o = f && readPrivate(await f.text()); if (!o) { msg.textContent = 'That is not the private notes file (Editor/inspiration.js).'; msg.className = 'msg bad'; return; }
   PRIVATE = o; try { const c = await caches.open(BOX); await c.put('private-notes', new Response(JSON.stringify(o))); } catch (e) { /* this visit only */ }
-  msg.textContent = `Private notes for ${Object.keys(o).length} cards. Only this browser has them.`; msg.className = 'msg ok'; renderForm();
+  msg.textContent = `Private notes for ${Object.keys(o).length} cards. Only this browser has them.`; msg.className = 'msg ok'; renderForm(); renderPreview();
 }
 function privateBox(rec) {
-  const o = PRIVATE && TABS[rec.tab].kind === 'card' && PRIVATE[val(rec, 'ID')]; if (!o) return null;
-  const d = document.createElement('details'); d.className = 'clarify'; d.open = privateBox.open !== false; d.ontoggle = () => { privateBox.open = d.open; }; const br = s => esc(s).replace(/\n/g, '<br>');
+  const o = PRIVATE && /^(card|flag)$/.test(TABS[rec.tab].kind) && PRIVATE[val(rec, 'ID')]; if (!o) return null;
+  const d = document.createElement('details'); d.className = 'clarify'; d.open = privateBox.open !== false; if (TABS[rec.tab].kind === 'card') d.ontoggle = () => { privateBox.open = d.open; }; const br = s => esc(s).replace(/\n/g, '<br>');
   d.innerHTML = `<summary>Inspiration (only you see this)</summary><ul><li><b>${esc(o.name)}</b> · ${esc(o.game)}</li><li>${o.facts.map(f => `${esc(f[0])}: <b>${esc(f[1])}</b>`).join(' · ')}</li>${o.text ? `<li>${br(o.text)}</li>` : ''}${o.note ? `<li>${br(o.note)}</li>` : ''}${o.flavor ? `<li><i>${br(o.flavor)}</i></li>` : ''}${/^https:\/\//.test(o.link || '') ? `<li><a href="${esc(o.link)}" target="_blank" rel="noreferrer">Its page</a></li>` : ''}</ul>`;
   // a card that came with its CardSmith entry is drawn whole, by CardSmith's own code
   if (o.card) import('./cardsmith/draw.js').then(m => m.drawCard(o.card, o.color)).then(c => { const clan = (o.facts.find(f => f[0] === 'Clan') || [])[1]; c.className = 'smith'; d.querySelector('ul').innerHTML = `<li><b>${esc(o.name)}</b> · ${esc(o.game)}${clan ? ' · ' + esc(clan) : ''}</li>`; d.appendChild(c); }).catch(() => { /* the words stay */ });

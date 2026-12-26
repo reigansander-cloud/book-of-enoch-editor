@@ -217,3 +217,5 @@ fieldset { min-width: 0; } .f input, .f select, .f textarea { min-width: 0; widt
 .ecard .strip { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 26px; background: rgba(32,29,28,.72); border-radius: 0 0 13px 13px; color: #e9dcc0; font: 15px/25px var(--title); text-align: center; }
 .grid4 .c img.sign { width: 58px; height: 48px; object-fit: contain; display: block; margin: 0 auto 2px; } .grid4 .c > div:not(.o) > img.sign:not(:only-child) { width: 42px; height: 36px; }
 .smith { display: block; width: 100%; max-width: 360px; height: auto; margin: 10px auto 4px; border-radius: 8px; }
+/* a flagged card: the new wording, the old card and what it was drawn from, side by side */
+.compare { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; width: 100%; margin-top: 14px; } .cmp { flex: 1 1 250px; max-width: 360px; min-width: 0; } .cmp h4 { font: 19px/1.2 var(--title); margin: 0 0 8px; text-align: center; color: var(--faint); } .cmp .tip { width: auto; } .cmp details { margin: 0; }
