@@ -3,7 +3,7 @@
 'use strict';
 const $ = s => document.querySelector(s), STORE = 'enoch-queue-v1', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], OLDKIND = { Inscription: 'Permanent', Lasting: 'Permanent', Vision: 'Instant' }; // names used before 27 December, still in some rows
 // the Hands while the cards are being written (the user's working names; the game's names come later): name, color, color of the words on it
-const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Mist', '#93d5f5', '#0c0c10'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10']];
+const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Mist', '#93d5f5', '#0c0c10'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10'], ['Neutral', '#8f939c', '#0c0c10']], ALL = 'Neutral'; // Neutral stands for every Hand at once, so it is never beside another
 const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, after: {}, touched: false };
 const SVG = (d, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = { back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', next: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
@@ -67,7 +67,7 @@ let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
   const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
   $('#count').innerHTML = `${n.toLocaleString('en-GB')} <small>of ${l.length.toLocaleString('en-GB')}</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
-  const use = {}; for (const x of l) { const q = card(x.id); if (q.Status === 'Good') for (const h of q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
+  const use = {}; for (const x of l) { const q = card(x.id); if (q.Status === 'Good') for (const h of q.Hand === ALL ? HANDS.map(h => h[0]) : q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
   lock(); hint(); const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
@@ -91,16 +91,16 @@ function left() {
 }
 
 /** A card's Hands, one drop-down each, and a small + for one more. In the sheet they stand as "Greed, Mist". */
-const handsOf = c => String(c.Hand || '').split(',').map(h => h.trim()).filter((h, i, l) => HANDS.some(x => x[0] === h) && l.indexOf(h) === i);
+const handsOf = c => { const l = String(c.Hand || '').split(',').map(h => h.trim()).filter((h, i, l) => HANDS.some(x => x[0] === h) && l.indexOf(h) === i); return l.includes(ALL) ? [ALL] : l; };
 function handBox(id) {
   const x = el('div', 'fl'), box = el('div', 'handrow'); x.append(el('span', '', 'Hand'), box);
   const draw = l => {
     box.replaceChildren(...l.map((mine, n) => {
       const i = el('select'), h = HANDS.find(h => h[0] === mine); i.setAttribute('aria-label', n ? 'Hand ' + (n + 1) : 'Hand'); const none = new Option(n ? 'None' : 'Choose', ''); none.style.color = '#f1f1f4'; i.append(none);
       for (const [name, bg, fg] of HANDS) if (name === mine || !l.includes(name)) { const o = new Option(name, name, false, name === mine); o.style.background = bg; o.style.color = fg; i.append(o); }
-      if (h) { i.style.background = i.style.borderColor = h[1]; i.style.color = h[2]; } i.onchange = () => { const to = l.map((v, k) => k === n ? i.value : v).filter(Boolean); set(id, { Hand: to.join(', ') }); draw(to.length ? to : ['']); box.querySelectorAll('select')[Math.min(n, box.querySelectorAll('select').length - 1)].focus(); }; return i;
+      if (h) { i.style.background = i.style.borderColor = h[1]; i.style.color = h[2]; } i.onchange = () => { const to = i.value === ALL ? [ALL] : l.map((v, k) => k === n ? i.value : v).filter(Boolean); set(id, { Hand: to.join(', ') }); draw(to.length ? to : ['']); box.querySelectorAll('select')[Math.min(n, box.querySelectorAll('select').length - 1)].focus(); }; return i;
     }));
-    if (l.every(Boolean) && l.length < HANDS.length) { const p = el('button', 'plus'); p.type = 'button'; p.title = 'Add another Hand'; p.setAttribute('aria-label', p.title); p.innerHTML = SVG(ICON.plus, 14); p.onclick = () => { draw([...l, '']); [...box.querySelectorAll('select')].at(-1).focus(); }; box.append(p); }
+    if (l.every(Boolean) && l[0] !== ALL && l.length < HANDS.length - 1) { const p = el('button', 'plus'); p.type = 'button'; p.title = 'Add another Hand'; p.setAttribute('aria-label', p.title); p.innerHTML = SVG(ICON.plus, 14); p.onclick = () => { draw([...l, '']); [...box.querySelectorAll('select')].at(-1).focus(); }; box.append(p); }
   };
   const now = handsOf(card(id)); draw(now.length ? now : ['']); return x;
 }
@@ -168,7 +168,7 @@ function startNotes() {
 // ----- settings, and starting -----------------------------------------------------------------------------------------------------------------
 function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = FROM ? `${Object.keys(FROM.cards).length.toLocaleString('en-GB')} inspiration cards are in this browser.` : ''; $('#setup').showModal(); }
 async function start() {
-  const hb = el('div'); hb.id = 'hands'; hb.title = 'Confirmed cards in each Hand'; for (const [n, bg, fg] of [...HANDS, ['', '', '']]) { const s = el('span', '', n || 'No Hand'); s.dataset.hand = n; s.style.background = bg; s.style.color = fg; s.append(el('b', '', '0')); hb.append(s); } $('#top').append(hb);
+  const hb = el('div'); hb.id = 'hands'; hb.title = 'Confirmed cards in each Hand. Neutral cards count in every one.'; for (const [n, bg, fg] of [...HANDS, ['', '', '']]) { const s = el('span', '', n || 'No Hand'); s.dataset.hand = n; s.style.background = bg; s.style.color = fg; s.append(el('b', '', '0')); hb.append(s); } $('#top').append(hb);
   loadStore(); startNotes(); for (const [k, i] of [['back', 'back'], ['next', 'next'], ['new', 'plus'], ['gear', 'gear']]) { $('#' + k).innerHTML = SVG(ICON[i]); $('#' + k).setAttribute('aria-label', $('#' + k).title); }
   $('#back').onclick = () => { const i = S.at ? spot(S.at) : order().length; if (i > 0) show(order()[i - 1].id); }; $('#next').onclick = () => { const n = order()[spot(S.at) + 1]; show(n ? n.id : front()); }; $('#new').onclick = addNew; $('#gear').onclick = openSetup; if (window.SHEET_LINK?.sheet) $('#toSheet').href = window.SHEET_LINK.sheet; else $('#toSheet').hidden = true;
   $('#setPrivate').onchange = e => e.target.files[0] && pickFrom(e.target.files[0]); $('#setClose').onclick = () => $('#setup').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } keepDrafts(); await reload(); $('#setMsg').textContent = _conn[1]; };
