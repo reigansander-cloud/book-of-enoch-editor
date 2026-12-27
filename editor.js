@@ -33,7 +33,7 @@ const front = () => order().find(x => !x.done)?.id ?? null, spot = id => order()
 function set(id, values) { const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id), Status: 'Update' }, { ...d }); Object.assign(d, values); if (!('Status' in values) && YES(card(id).Status)) d.Status = asIs(card(id)) ? 'Good' : 'Changed'; if ('Place' in values || 'Status' in values) stale(); S.touched = true; keepDrafts(); hud(); later(); }
 
 // ----- keeping things in this browser ------------------------------------------------------------------------------------------
-function loadStore() { let st = {}; try { st = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { /* first visit */ } const L = window.SHEET_LINK || {}; S.url = st.url || L.url || ''; S.key = st.key || L.key || ''; S.drafts = st.drafts || {}; }
+function loadStore() { let st = {}; try { st = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { /* first visit */ } const L = window.SHEET_LINK || {}; S.url = st.url || L.url || ''; S.key = st.key || L.key || ''; S.drafts = st.drafts || {}; Object.values(S.drafts).forEach(renew); }
 function keepDrafts() { const L = window.SHEET_LINK || {}, o = { drafts: S.drafts }; if (S.url !== L.url) o.url = S.url; if (S.key !== L.key) o.key = S.key; try { localStorage.setItem(STORE, JSON.stringify(o)); } catch (e) { toast('This browser is full, so unsaved words may be lost if you close the page.', true); } }
 async function keep(name, v) { try { await (await caches.open(BOX)).put(name, new Response(JSON.stringify(v))); } catch (e) { /* private window */ } }
 async function kept(name) { try { const r = await (await caches.open(BOX)).match(name); return r ? await r.json() : null; } catch (e) { return null; } }
@@ -46,7 +46,9 @@ async function api(body, q = '') {
   const r = body ? await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.key, ...body }, guard), keepalive: _leaving }) : await fetch(S.url + '?key=' + encodeURIComponent(S.key) + q, { cache: 'no-store' });
   const j = JSON.parse(await r.text(), bare); if (!j.ok) throw new Error(j.error || 'The sheet refused.'); return j;
 }
-function rows(t) { S.headers = t.headers; S.rows = new Map(t.rows.map(r => { const v = {}; t.headers.forEach((h, i) => { if (h) v[h] = r.cells[i] ?? ''; }); return [v.ID, { row: r.row, v }]; }).filter(x => x[0])); stale(); }
+/** Rows written before 27 December name cards by their old names: shown with the new ones. */
+function renew(v) { for (const h of ['Name', 'Text', CLAR]) if (typeof v[h] === 'string' && /[Tt]he |Glow \(|Parchment|Eye|Sign|Seal|Vine/.test(v[h])) for (const [a, b] of Q.was || []) if (v[h].includes(a)) v[h] = v[h].split(a).join(b); return v; }
+function rows(t) { S.headers = t.headers; S.rows = new Map(t.rows.map(r => { const v = {}; t.headers.forEach((h, i) => { if (h) v[h] = r.cells[i] ?? ''; }); return [v.ID, { row: r.row, v: renew(v) }]; }).filter(x => x[0])); stale(); }
 const table = () => ({ headers: S.headers, rows: [...S.rows.values()].map(r => ({ row: r.row, cells: S.headers.map(h => r.v[h] ?? '') })) });
 async function reload() {
   if (!S.url) { conn('bad', 'Not linked'); return; } conn('busy', 'Loading');
@@ -62,7 +64,7 @@ async function save() {
   const edits = ids.slice(0, 25).map(id => { const r = S.rows.get(id), c = card(id); return { tab: 'Cards', ref: id, row: r ? r.row : 0, match: { column: 'ID', value: id }, values: { ...S.drafts[id], ID: id, Status: c.Status || 'Update' } }; });
   try {
     const j = await api({ edits }); for (const res of j.results) {
-      if (!res.ok) { bad = res.error; continue; } const v = {}; S.headers.forEach((h, i) => { if (h) v[h] = res.cells[i] ?? ''; }); S.rows.set(res.ref, { row: res.row, v });
+      if (!res.ok) { bad = res.error; continue; } const v = {}; S.headers.forEach((h, i) => { if (h) v[h] = res.cells[i] ?? ''; }); S.rows.set(res.ref, { row: res.row, v: renew(v) });
       const d = S.drafts[res.ref], sent = edits.find(e => e.ref === res.ref).values; for (const h in d) if (h in sent && String(d[h]) === String(sent[h])) delete d[h]; if (!Object.keys(d).length) delete S.drafts[res.ref];
     }
     if (j.rev) S.rev = Math.max(S.rev || 0, j.rev); stale(); keepDrafts(); keep('queue-v2', table()); if (bad) throw new Error(bad); conn('ok', 'Saved');
