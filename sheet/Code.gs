@@ -11,10 +11,10 @@
  * GET  ?key=K&rev=1              only rev
  * POST {key, fill:[page…]}       builds the coloured pages of a new sheet; a page that already has rows is left alone
  * POST {key, columns:[{tab, rename:{old: new}, add:[header…], key:header, set:{header:{row's key: text}}}]}   whole columns at once
- * POST {key, shelve:[page…]}     sets old pages aside: renamed “Old - …” and hidden, nothing in them is changed. Right-click a tab to show one again
+ * POST {key, shelve:[{page, to}…]}   sets pages aside: renamed and hidden, nothing in them is changed. Right-click a tab to show one again
  * POST {key, edits:[{tab, row, match:{column, value}, values:{header: text}}]}   row 0 adds a row
  */
-var PAGES = ['Cards', 'Enemies', 'Omens', 'Characters', 'Words', 'Settings'];
+var PAGES = ['Cards', 'Enemies', 'Omens', 'Hands', 'Words', 'Settings'];
 
 function key_() { var p = PropertiesService.getScriptProperties(), k = p.getProperty('EDITOR_KEY'); if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 16); p.setProperty('EDITOR_KEY', k); } return k; }
 function rev_(up) { var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('REV')) || 1; if (up) p.setProperty('REV', String(++n)); return n; }
@@ -47,7 +47,7 @@ function doPost(e) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (body.shelve) { var put = body.shelve.map(function (n) { return shelve_(ss, n); }); rev_(true); return out_({ ok: true, said: put }); } if (body.fill) { var said = body.fill.map(function (p, i) { return fill_(ss, p, i); }); rev_(true); return out_({ ok: true, said: said }); } if (body.columns) { var did = body.columns.map(function (d) { return columns_(ss, d); }); rev_(true); return out_({ ok: true, said: did }); } var res = (body.edits || []).map(function (d) { try { return apply_(ss, d); } catch (x) { return { ok: false, tab: d.tab, ref: d.ref, error: String(x.message || x) }; } }); SpreadsheetApp.flush(); return out_({ ok: true, results: res, rev: rev_(true) }); } finally { lock.releaseLock(); }
 }
-function shelve_(ss, n) { var sh = ss.getSheetByName(n), to = 'Old - ' + n; if (!sh) return n + ': not there'; if (sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].indexOf('From') >= 0) return n + ': this is a new page, left alone'; if (ss.getSheetByName(to)) return n + ': already set aside'; sh.setName(to); if (ss.getSheets().filter(function (s) { return !s.isSheetHidden(); }).length > 1) sh.hideSheet(); return n + ': set aside'; }
+function shelve_(ss, d) { var sh = ss.getSheetByName(d.page), was = ss.getSheetByName(d.to), hide = function (s) { if (!s.isSheetHidden() && ss.getSheets().filter(function (x) { return !x.isSheetHidden(); }).length > 1) s.hideSheet(); }; if (was) { hide(was); return d.page + ': already set aside'; } if (!sh) return d.page + ': not there'; sh.setName(d.to); hide(sh); return d.page + ': set aside as ' + d.to; }
 function fill_(ss, p, i) {
   if (PAGES.indexOf(p.name) < 0) return p.name + ': not one of this sheet’s pages'; var sh = ss.getSheetByName(p.name), blank = ss.getSheets()[0]; if (!sh) { if (i === 0 && blank.getLastRow() === 0) { sh = blank; sh.setName(p.name); } else sh = ss.insertSheet(p.name, i); } if (sh.getLastRow() > 1) return p.name + ': already has rows, left alone';
   var n = p.headers.length, all = [p.headers].concat(p.rows), rg = sh.getRange(1, 1, all.length, n); rg.setNumberFormat('@').setValues(all); sh.setTabColor(p.color); sh.setFrozenRows(1); sh.setFrozenColumns(2);

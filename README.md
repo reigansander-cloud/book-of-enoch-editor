@@ -4,18 +4,16 @@
 
 **Sheet:** "Book of Enoch: Content", https://docs.google.com/spreadsheets/d/1_ZZe1wuTrL5pIIkLGX0e3bgVyGp5TAPoJ93rmQeFOIo/edit
 
-For the new game (`Crawl/`). Google Sheet ⇄ Apps Script web app (`sheet/Code.gs`) ⇄ this page. Everything saves a moment after you stop typing. The page opens ready to use (`sheet_link.js`), so **anyone with the address can edit the sheet**.
+Google Sheet ⇄ Apps Script web app (`sheet/Code.gs`) ⇄ this page. Everything saves a moment after you stop typing. The page opens ready to use (`sheet_link.js`), so **anyone with the address can edit the sheet**.
 
-- **Cards:** choose a character. One list, not split by type: the old card on the left, its preview in the middle, its new version on the right. Clicking either one opens both. Old cards can't be edited; deleting one puts an X over it (Status `Left out` in the sheet) and it can be put back. A card can have several versions. **New Card** makes one that comes from nothing. The list holds still while you work and is put in order of Coin cost when you come back to it: priced, unpriced, still to write, deleted.
-- A card with no new version yet shows what it will cost in Coins: the old provision, or 4 and 4 more for each energy (from the private file). Anything that was not a permanent starts as a Vision; one that is given to another card says Alteration.
-- Every new version starts as the old card (paler until you change something). Parts left as they were are saved to the sheet as `(as the old card)`: their words stay in the private file.
-- **Completed** takes a card, with all its versions, off the list (Status `Good` in the sheet). See them under a character's **Completed** tab, or everyone's from the **Completed** button on the Cards page; one can be put back there.
-- **Enemies, Omens, Characters, Words, Settings:** one list each.
-- The old cards are private. They come from `private_cards.js`, which is not in this repository: choose it once under Settings, and it stays in that browser.
+- **Cards:** every card in the game's shops, by Hand, or all in one list. Click one to write. In order of Coin cost; the list holds still while you work.
+- **Changed** (a tab on every list): cards that are not in the game as they are written here. An open one can be put back as it is in the game.
+- **Enemies, Omens, Hands, Words, Settings:** one list each.
+- Status in the sheet: `Good` is as in the game, `Update` changed, `Idea` not for the game yet, `Delete` deleted (Recently Deleted puts it back).
 
 ## Files
 
-- `index.html`, `editor.css`, `editor.js` the page; `render.js` how cards look; `cardsmith/` draws the old ones.
-- `editor_data.js` what the game has now, and what to show while the sheet loads. Made by `Tools/build_editor.mjs`.
+- `index.html`, `editor.css`, `editor.js` the page; `render.js` how things look.
+- `editor_data.js` what the game has now. Made by `Tools/build_editor.mjs`.
+- `Pull Editor Into Game.bat` (beside this folder) puts values, prices, Calligraphy and names into the game, and lists what needs new rules.
 - After changing `sheet/Code.gs`: paste it into the sheet's Apps Script, then Deploy > Manage deployments > Edit > New version.
-- The game does not read this sheet yet: the new versions have to be built into it.

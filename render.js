@@ -1,4 +1,4 @@
-// Book of Enoch: how a card looks, both ways round. An entry as CardSmith shows it, and a card and its pop-up as the game draws them (Crawl.Godot/Scripts/CardNode.cs, Tip.cs).
+// Book of Enoch: how a card looks. A card and its pop-up as the game draws them (Crawl.Godot/Scripts/CardNode.cs, Tip.cs).
 'use strict';
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 const SVG = (d, n = 14) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -12,21 +12,6 @@ const I = {
 I.check = '<path d="M20 6 9 17l-5-5"/>';
 const icon = (k, n) => SVG(I[k], n);
 
-// ----- CardSmith's side -----
-const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u) : '';
-function markup(s) {
-  return esc(s).replace(/\[b\]/g, '<b>').replace(/\[\/b\]/g, '</b>').replace(/\[i\]/g, '<i>').replace(/\[\/i\]/g, '</i>').replace(/\[color:([#\w(), .%]+)\]/g, '<span style="color:$1;font-weight:bold">').replace(/\[\/color\]/g, '</span>').replace(/\[icon:(https:\/\/[^\]\s]+)\]/g, '<img src="$1" alt="">').replace(/\[icon:[^\]]*\]/g, '').replace(/\n/g, '<br>');
-}
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
-const kindOf = e => (e.grade ? e.grade + ' ' : '') + (e.fabled ? 'Fabled ' : e.basic ? 'Basic ' : '') + (e.supertype === 'token' ? 'Token ' + cap(e.token_type || '') : cap(e.supertype)) + (e.subtype ? ' - ' + e.subtype : '');
-const NOVALUE = /^(Moment|Condition|Income)$/;
-const STAT = { Pws: '#b91c1c', PRWS: '#b91c1c', Atk: '#b91c1c', Amr: '#1d4ed8', Dur: '#7e22ce' };
-const pips = (l, q) => (l || []).length ? `<div class="cost">${l.map((u, i) => `<span><img src="${safeUrl(u)}" alt="">${q && q[i] ? '<i>?</i>' : ''}</span>`).join('')}</div>` : '';
-function sourceHtml(e) {
-  const bonus = e.supertype === 'Income' ? (e.bonus_mode === 'ability' ? (e.bonus_ability ? `<div class="say">Bonus: ${markup(e.bonus_ability)}</div>` : '') : pips(e.bonus_cost_icons)) : '';
-  return `${NOVALUE.test(e.supertype) || e.grade != null && !e.influence ? '' : `<div class="val">${esc(e.influence || 'X')}</div>`}<div class="body"><span class="name">${esc(e.name || 'Untitled')}</span><span class="kind">${esc(kindOf(e))}</span>${pips(e.cost_icons, e.cost_question)}${e.ability ? `<div class="say">${markup(e.ability)}</div>` : ''}${e.note ? `<div class="say"><i>${esc(e.note)}</i></div>` : ''}${safeUrl(e.link) ? `<div class="say"><a href="${safeUrl(e.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">See it on the web</a></div>` : ''}${bonus}${e.flavor_text ? `<div class="flavor">${esc(e.flavor_text)}</div>` : ''}${(e.stats || []).length ? `<div class="chips">${e.stats.map(s => `<span class="chip" style="color:${STAT[s.name] || s.color || '#525252'}">${esc(/PRWS|Atk/.test(s.name) ? 'Pws' : s.name)} ${esc(s.value)}</span>`).join('')}</div>` : ''}</div>`;
-}
-
 // ----- the game's side -----
 const SIGNS = { Scrape: 'scrape', Deface: 'deface', Illuminate: 'illuminate', Coins: 'coin', Calligraphy: 'calligraphy', Duration: 'deal', 'Each refill': 'deal', Invoke: 'cs_exhaust', Inscribed: 'impact', 'Upon Erasure': 'aftershock', Contrail: 'ready', Redact: 'redact', Clear: 'clear', Sketch: 'sketch', Vision: 'vision' };
 /** A card's text: the keywords bold, on a line each. */
@@ -36,9 +21,6 @@ function rulesHtml(s) {
   return esc(t).replace(/\u0003/g, '<b>').replace(/\u0004/g, '</b>').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
 }
 function signOf(w) { return SIGNS[w] ? `<img class="sign" src="art/signs/${SIGNS[w]}.webp" alt=""> ` : ''; }
-// pictures: number N is a cell of a packed sheet, large for the preview and small for choosing
-function bigPic(n) { const s = Math.floor((n - 1) / 25) + 1, k = (n - 1) % 25; return `background-image:url(art/sheets/s${String(s).padStart(3, '0')}.webp);background-size:500% 500%;background-position:${k % 5 * 25}% ${Math.floor(k / 5) * 25}%`; }
-function smallPic(n) { const s = Math.floor((n - 1) / 25) - 1, k = (n - 1) % 25, p = s % 20, x = p % 5 * 5 + k % 5, y = Math.floor(p / 5) * 5 + Math.floor(k / 5); return `background-image:url(art/thumbs/t${Math.floor(s / 20)}.webp);background-size:2500% 2000%;background-position:${x / 24 * 100}% ${y / 19 * 100}%`; }
 const DOES = [[/[Gg]ain (\d+) Coins?/, 'coin'], [/[Ss]crape [\w ]+? by (\d+)/, 'scrape'], [/[Ii]lluminate [\w ]+? by (\d+)/, 'illuminate'], [/(\d+) Calligraphy/, 'calligraphy'], [/[Rr]edact/, 'redact'], [/\b[Cc]lear\b/, 'clear'], [/\b[Ss]ketch\b/, 'sketch']];
 /** The white signs along a card's foot. */
 function signsOf(c) {
