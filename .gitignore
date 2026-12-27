@@ -8,3 +8,5 @@ inspiration.js
 private_cards.js
 # PRIVATE: which source card each card was made from. Never commit it.
 private_inspiration.js
+# what was written, downloaded
+queue_now.json

@@ -1,20 +1,23 @@
-# Book of Enoch: content editor
+# Book of Enoch: card queue
 
 **Live:** https://reigansander-cloud.github.io/book-of-enoch-editor/
 
 **Sheet:** "Book of Enoch: Content", https://docs.google.com/spreadsheets/d/1_ZZe1wuTrL5pIIkLGX0e3bgVyGp5TAPoJ93rmQeFOIo/edit
 
-Google Sheet ⇄ Apps Script web app (`sheet/Code.gs`) ⇄ this page. Everything saves a moment after you stop typing. The page opens ready to use (`sheet_link.js`), so **anyone with the address can edit the sheet**.
+One card at a time. Left: the card it is inspired by, with its words underneath. Right: your version. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
 
-- **Cards:** every card in the game's shops, by Hand, or all in one list. Click one to write. In order of Coin cost; the list holds still while you work.
-- **Inspiration:** at the right of an open card, once the private file was chosen in Settings. It stays in that browser.
-- **Changed** (a tab on every list): cards that are not in the game as they are written here. An open one can be put back as it is in the game.
-- **Enemies, Omens, Hands, Words, Settings:** one list each.
-- Status in the sheet: `Good` is as in the game, `Update` changed, `Idea` not for the game yet, `Delete` deleted (Recently Deleted puts it back).
+- **Check mark:** confirm (Ctrl+Enter). **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
+- **Arrow into a box:** puts the inspiration's text in your text box, and its number if you have none yet.
+- **Top bar:** back, forward (only on a finished card), progress, a new card just before this one, settings.
+- The inspiration comes from a private file chosen once (Settings), and stays in that browser.
+
+## The sheet
+
+The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is confirmed, `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Older pages are hidden: right-click a tab to show them.
 
 ## Files
 
-- `index.html`, `editor.css`, `editor.js` the page; `render.js` how things look.
-- `editor_data.js` what the game has now. Made by `Tools/build_editor.mjs`.
-- `Pull Editor Into Game.bat` (beside this folder) puts values, prices, Calligraphy and names into the game, and lists what needs new rules.
+- `index.html`, `editor.css`, `editor.js`: the page. `cardsmith/`: draws the inspiration card.
+- `queue_data.js`: ids, Hands, kinds and order. Made by `Tools/build_queue.mjs`, with the private file.
+- `Tools/pull_editor.mjs` downloads what is written and says how far it is. It changes nothing in the game.
 - After changing `sheet/Code.gs`: paste it into the sheet's Apps Script, then Deploy > Manage deployments > Edit > New version.

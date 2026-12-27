@@ -16,25 +16,35 @@
   (function () {
     var v = Date.now();
     document.write('<link rel="stylesheet" href="editor.css?v=' + v + '">');
-    ['sheet_link.js', 'editor_data.js', 'render.js', 'editor.js'].forEach(function (f) { document.write('<script src="' + f + '?v=' + v + '" onerror="void 0"><\/script>'); });
+    ['sheet_link.js', 'queue_data.js', 'editor.js'].forEach(function (f) { document.write('<script src="' + f + '?v=' + v + '" onerror="void 0"><\/script>'); });
   })();
 </script>
 </head>
 <body>
-<header id="top"><div class="wrap"><div id="bar"></div><div id="tabs"></div></div></header>
-<main id="page" class="wrap"></main>
-<div id="toast"></div>
+<header id="top">
+  <div id="bar">
+    <button class="ib" id="back" type="button" title="Back to the one before"></button>
+    <button class="ib" id="next" type="button" title="Forward"></button>
+    <div id="count"></div>
+    <div id="track"><i id="fill"></i></div>
+    <span id="conn"></span>
+    <button class="ib" id="new" type="button" title="New card, just before this one. This one waits for you."></button>
+    <button class="ib" id="gear" type="button" title="Settings"></button>
+  </div>
+</header>
+<main><section id="from" aria-label="Inspiration"></section><section id="mine" aria-label="Your version"></section></main>
+<div id="toast" role="status"></div>
 <dialog id="setup">
   <h3>Settings</h3>
-  <div class="f"><label>Inspiration file</label><input type="file" id="setPrivate" accept=".js,.json"><p class="hint">Editor/private_inspiration.js: shows what each card was made from. Kept in this browser only, and never sent anywhere.</p></div>
+  <div class="f"><label for="setPrivate">Inspiration file</label><input type="file" id="setPrivate" accept=".js,.json"><p class="hint">Editor/private_inspiration.js. Kept in this browser only.</p></div>
+  <p><a id="toSheet" target="_blank" rel="noopener">Open the Google Sheet</a></p>
   <details><summary>Link to the sheet</summary>
-    <div class="f"><label>Link</label><input type="text" id="setUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></div>
-    <div class="f"><label>Key</label><input type="text" id="setKey" autocomplete="off"></div>
-    <button class="btn" id="setTest">Link</button>
+    <div class="f"><label for="setUrl">Link</label><input type="text" id="setUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></div>
+    <div class="f"><label for="setKey">Key</label><input type="text" id="setKey" autocomplete="off"></div>
+    <button class="btn" id="setTest" type="button">Link</button>
   </details>
   <div class="msg" id="setMsg"></div>
-  <div class="actions"><button class="btn primary" id="setClose">Close</button></div>
+  <div class="actions"><button class="btn primary" id="setClose" type="button">Close</button></div>
 </dialog>
-<dialog id="artPick"><h3>Choose a picture</h3><div id="artGrid"></div><div class="actions"><button class="btn" id="artNone">Take the picture off</button><button class="btn" id="artClose">Close</button></div></dialog>
 </body>
 </html>
