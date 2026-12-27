@@ -37,9 +37,11 @@ const differs = r => { const g = GAME.get(val(r, 'ID')); return !!g && PARTS.som
 const val = (r, h) => String(r.cur[h] ?? '');
 function setVal(ref, h, v) {
   ref = now(ref); const r = record(ref); if (!r) return; const id = TABS[r.tab].id;
-  (S.drafts[ref] ||= { tab: r.tab, row: r.row, match: { column: id, value: r.base[id] ?? '' }, values: {} }).values[h] = v; if (r.row && h !== 'Status' && !('Status' in S.drafts[ref].values) && r.base.Status === 'Good') { S.drafts[ref].values.Status = 'Update'; const s = document.querySelector('.edit .left select'); if (s) s.value = 'Update'; }
-  saveStore(); hud(); later();
+  (S.drafts[ref] ||= { tab: r.tab, row: r.row, match: { column: id, value: r.base[id] ?? '' }, values: {} }).values[h] = v; if (r.row && h !== 'Status' && !('Status' in S.drafts[ref].values) && r.base.Status === 'Good') { S.drafts[ref].values.Status = 'Update'; const s = document.querySelector('.edit select.state, .edit .left select'); if (s) { s.value = 'Update'; if (r.tab === 'Cards') s.querySelector('[value=Good]')?.remove(); } }
+  if (r.tab === 'Cards') fresh(ref); saveStore(); hud(); later();
 }
+/** The open card's way back, and the count of changed cards, kept true while you write. */
+function fresh(ref) { const r = record(ref), b = document.querySelector('.edit .again'), n = $('#changed'), h = here()[1]; if (b && r) b.hidden = !differs(r) && val(r, 'Status') === 'Good'; if (n) n.textContent = records('Cards').filter(x => live(x) && val(x, 'Status') !== 'Good' && (!HAND.has(h) || val(x, 'Hand') === h)).length; }
 let _new = 0; const newId = p => p + '-' + Date.now().toString(36).toUpperCase() + (_new++).toString(36).toUpperCase();
 function addRow(tab, values) { const ref = tab + '#new' + newId('x'); S.drafts[ref] = { tab, row: 0, match: null, values }; saveStore(); return ref; }
 const dirty = () => Object.keys(S.drafts).filter(ref => record(ref)?.dirty);
@@ -123,7 +125,7 @@ function order(name, l) {
 }
 function work(page, name, changed) {
   const q = S.find.trim().toLowerCase(), all = records('Cards').filter(live).filter(r => !name || val(r, 'Hand') === name || now(S.sel?.ref || '') === r.ref), isNew = r => val(r, 'Status') !== 'Good', by = new Map(all.map(r => [val(r, 'ID'), r]));
-  for (const [t, n, on, to] of [['All cards', all.length, !changed, ['Cards', name || 'all']], ['Changed', all.filter(isNew).length, !!changed, ['Cards', name || 'all', 'Changed']]]) { const b = el('button', on ? 'on' : '', `<span>${t}</span><small>${n}</small>`); if (t === 'Changed') b.title = 'Changed here, and not in the game yet'; b.onclick = () => go(...to); $('#tabs').append(b); }
+  for (const [t, n, on, to] of [['All cards', all.length, !changed, ['Cards', name || 'all']], ['Changed', all.filter(isNew).length, !!changed, ['Cards', name || 'all', 'Changed']]]) { const b = el('button', on ? 'on' : '', `<span>${t}</span><small>${n}</small>`); if (t === 'Changed') b.querySelector('small').id = 'changed', b.title = 'Changed here, and not in the game yet'; b.onclick = () => go(...to); $('#tabs').append(b); }
   const box = el('div', 'work'), rows = el('div', 'rows two-up'); page.append(box); box.append(rows); const list = order((name || '*') + (changed ? '/changed' : ''), all).map(i => by.get(i)).filter(Boolean).filter(r => (!changed || isNew(r)) && (!q || hitRec(r, q)) || now(S.sel?.ref || '') === r.ref);
   for (const r of list.slice(0, S.shown)) rows.append(card(r));
   if (list.length > S.shown) { const more = el('div', 'empty', 'More…'); rows.append(more); new IntersectionObserver((x, o) => { if (!x[0].isIntersecting) return; o.disconnect(); const at = S.shown; S.shown += 60; more.before(...list.slice(at, S.shown).map(r => card(record(r.ref) || r))); if (S.shown >= list.length) more.remove(); else o.observe(more); }, { rootMargin: '900px' }).observe(more); }
@@ -156,10 +158,10 @@ function card(r) {
   }
   const left = el('div', 'left'), body = el('div', 'body'); e.append(left, body); e.onclick = x => x.stopPropagation(); if (val(r, 'Kind') === 'Inscription') left.append(input(r, 'Value', '0', '', true)); const lr = el('div', 'row'); lr.append(btn('copy', '', () => twin(r), 'tool', 'Duplicate'), btn('trash', '', () => remove(r), 'tool del', 'Delete')); left.append(lr);
   const a = el('div', 'row'); a.append(input(r, 'Name', 'Name', 'nm'));
-  const b = el('div', 'row'), pick = (h, l, title) => { const s = el('select'); s.style.width = 'auto'; s.title = title; for (const [v, t] of l) s.append(new Option(t, v, false, v === val(r, h))); s.onchange = () => { setVal(r.ref, h, s.value); redo(r.ref); }; return s; }; b.style.flexWrap = 'wrap';
+  const b = el('div', 'row'), pick = (h, l, title) => { const s = el('select'); s.style.width = 'auto'; s.title = title; if (h === 'Status') s.className = 'state'; for (const [v, t] of l) s.append(new Option(t, v, false, v === val(r, h))); s.onchange = () => { setVal(r.ref, h, s.value); redo(r.ref); }; return s; }; b.style.flexWrap = 'wrap';
   b.append(pick('Kind', KINDS.map(k => [k, KINDNAME[k] || k]), 'What sort of card it is'), pick('Hand', E.hands.map(h => [h.name, h.name]), 'Whose card it is'), num(r, 'Coins'), pick('Status', [['Good', 'In the game'], ['Update', 'Changed'], ['Idea', 'Idea, not for the game yet']].filter(([v]) => v !== 'Good' || val(r, 'Status') === 'Good'), 'Changes itself when you write'));
   const two = el('div', 'two'), x = el('div', '', CLAR); two.style.marginTop = '8px'; x.append(area(r, CLAR, 'How it works, if the text leaves a doubt', true)); two.append(x, extras(r)); body.append(a, b, area(r, 'Text', 'What the card does'), two);
-  if (GAME.has(val(r, 'ID')) && (differs(r) || val(r, 'Status') !== 'Good')) body.append(btn('undo', 'Put it back as it is in the game', () => asGame(r), 'again', GAME.get(val(r, 'ID')).Text)); return e;
+  if (GAME.has(val(r, 'ID'))) { const u = btn('undo', 'Put it back as it is in the game', () => asGame(r), 'again', GAME.get(val(r, 'ID')).Text); u.hidden = !differs(r) && val(r, 'Status') === 'Good'; body.append(u); } return e;
 }
 function asGame(r) { r = record(r.ref); const g = GAME.get(val(r, 'ID')), was = {}; for (const h of [...PARTS, 'Status']) was[h] = val(r, h); const put = o => { for (const h in o) setVal(r.ref, h, o[h]); redo(r.ref); }; put({ ...Object.fromEntries(PARTS.map(h => [h, g[h]])), Status: 'Good' }); toast('As in the game again.', false, () => put(was)); }
 function foot(r) {

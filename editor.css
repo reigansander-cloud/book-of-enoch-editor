@@ -73,3 +73,4 @@ dialog { background: var(--pop); color: var(--fg); border: 1px solid var(--line)
 /* a Hand's cards, two beside each other */
 .two-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; } .two-up > .empty { grid-column: 1 / -1; } .st.Update { background: #fbe3a6; color: #7a5200; } .edit .again { color: #262626; margin-top: 8px; }
 @media (max-width: 860px) { .two-up { grid-template-columns: minmax(0, 1fr); } }
+.edit .again[hidden] { display: none; }
