@@ -87,6 +87,8 @@ function takeOld(o) {
     const f = folder.get(e.folder_id) || { name: '', color: '' }, base = { set: f.name, color: /^#[0-9a-f]{6}$/i.test(f.color) && f.color !== '#000000' ? f.color : '#fafaf7', who: o.who[f.name] || 'Neutral', type: e.supertype === 'token' ? 'Token' : e.supertype || 'Other' };
     FACES.push({ ...base, id: 'C-' + e.id, face: e }); (e.counterparts || []).filter(Boolean).forEach((c, i) => FACES.push({ ...base, id: 'CF-' + e.id + (i ? '-' + (i + 1) : ''), face: c, side: e.name }));
   }
+  // (cards from elsewhere, written the same way)
+  const other = new Map((o.more?.folders || []).map(f => [f.id, f])); for (const e of o.more?.entries || []) { const f = other.get(e.folder_id); FACES.push({ set: f.name, color: f.color, who: e.who, type: e.supertype, id: e.id, face: e }); }
   FACES.forEach(f => BYID.set(f.id, f)); return true;
 }
 /** The newest cards from CardSmith itself: its address is in the private file. */
@@ -110,7 +112,7 @@ function render(keepPlace) {
   const back = to => { const b = btn('', '', () => go(...to)); b.id = 'back'; b.className = ''; b.innerHTML = icon('back', 18); b.title = 'Back'; bar.append(b); }, title = (t, s) => bar.append(el('h1', '', esc(t) + (s ? `<small>${esc(s)}</small>` : '')));
   if (!p.length) { title('Book of Enoch'); gap(); hub(page); }
   else if (p[0] === 'Cards' && !p[1]) { back([]); title('Cards'); gap(); if (S.find.trim()) work(page, null); else who(page); }
-  else if (p[0] === 'Cards') { back(['Cards']); title(p[1], setsOf(p[1]).join(', ')); gap(true); work(page, p[1], p[2]); }
+  else if (p[0] === 'Cards') { back(['Cards']); title(p[1], setsOf(p[1]).join(', ')); gap(true); work(page, p[1]); }
   else if (p[0] === 'Deleted') { back([]); title('Recently Deleted'); gap(); bin(page); }
   else if (TABS[p[0]]) { back([]); title(p[0]); gap(true); plain(page, p[0]); }
   else return go();
@@ -135,40 +137,43 @@ function who(page) {
 function askFile() { const a = el('div', 'ask', '<p>To see the cards you are rewriting, choose your private notes file once: <b>Editor/private_cards.js</b> in the Book of Enoch folder. It stays in this browser.</p>'); a.append(btn('book', 'Choose the file', openSetup, 'btn primary')); return a; }
 
 // ----- a character's cards: the old one on the left, yours on the right ------------------------------------------------
-const GUESS = f => /^(Moment|Condition|Alteration|Income|Battlefield|Body Part)$/.test(f.type) ? 'Vision' : 'Inscription', norm = s => String(s || '').replace(/\[[^\]]*\]/g, '').toLowerCase();
+const GUESS = f => /^(Moment|Condition|Alteration|Income|Battlefield|Body Part|Special|Ability|Stratagem|Age|Catastrophe|Sign)$/.test(f.type) ? 'Vision' : 'Inscription', norm = s => String(s || '').replace(/\[[^\]]*\]/g, '').toLowerCase();
 const hitFace = (f, q) => norm([f.face.name, f.face.subtype, f.face.ability, f.set].join('\n')).includes(q), hitRec = (r, q) => Object.entries(r.cur).some(([h, v]) => !/^(ID|From|Picture|Status)$/.test(h) && norm(v).includes(q));
-function work(page, name, type) {
-  const w = written(), q = S.find.trim().toLowerCase(), mine = FACES.filter(f => !name || f.who === name), own = w.own.filter(r => !name || (val(r, 'Character') || 'Neutral') === name), order = ['Unit', 'Structure', 'Moment', 'Alteration', 'Condition', 'Token', 'Battlefield', 'Income'], types = [...new Set(mine.map(f => f.type))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
-  if (own.length || !types.length) types.push('Your own'); if (!types.includes(type)) type = types[0];
-  if (name && !q) drawTabs();
-  function drawTabs() { $('#tabs').innerHTML = ''; const w = written(), own = w.own.filter(r => (val(r, 'Character') || 'Neutral') === name); for (const t of types) { const l = mine.filter(f => f.type === t), d = l.filter(f => w.by.has(f.id) || w.out.has(f.id)).length, b = el('button', t === type ? 'on' : '', `<span>${esc(t)}</span><small>${t === 'Your own' ? own.length : `${d} of ${l.length}`}</small>`); b.onclick = () => { S.sel = null; go('Cards', name, t); }; $('#tabs').append(b); } } work.tabs = name && !q ? drawTabs : null;
-  const box = el('div', 'work'), rows = el('div', 'rows'); page.append(box); box.append(rows); if (!OLD) rows.append(askFile());
-  let faces = q ? mine.filter(f => hitFace(f, q) || (w.by.get(f.id) || []).some(r => hitRec(r, q))) : mine.filter(f => f.type === type), extra = q ? own.filter(r => hitRec(r, q)) : type === 'Your own' ? own : [];
-  // (without the private file, what you wrote still shows)
-  if (!OLD) extra = [...extra, ...[...w.by.values()].flat().filter(r => (!name || val(r, 'Character') === name) && (!q || hitRec(r, q)))];
-  if (S.todo) { faces = faces.filter(f => !w.by.has(f.id) && !w.out.has(f.id) || S.sel?.from === f.id); extra = []; }
-  if (faces.length) { box.classList.add('three'); box.append(side()); rows.append(el('div', 'pair heads', `<div>${esc(src())}</div><div class="new">New version</div>`)); } for (const f of faces.slice(0, S.shown)) rows.append(pair(f, w)); for (const r of extra) { const d = el('div', 'new'), p = faces.length ? el('div', 'pair') : rows; d.append(card(r)); p.append(d); if (p !== rows) rows.append(p); }
-  if (faces.length > S.shown) { const more = el('div', 'empty', 'More…'); rows.append(more); new IntersectionObserver((s, o) => { if (!s[0].isIntersecting) return; o.disconnect(); const at = S.shown; S.shown += 60; const w2 = written(); more.before(...faces.slice(at, S.shown).map(f => pair(f, w2))); if (S.shown >= faces.length) more.remove(); else o.observe(more); }, { rootMargin: '900px' }).observe(more); }
-  if (!faces.length && !extra.length && OLD) rows.append(el('div', 'empty', q ? 'Nothing matches.' : S.todo ? 'Nothing left to write here.' : 'Nothing here yet. Press New Card to write one.'));
+/** The order of a page: by what the new version costs in Coins, then those with no price, those still to write, and the deleted ones last.
+    It is made when you come to the page and holds still while you work there; a card you add goes on top. */
+function order(name, faces, own, w) {
+  if (S.order?.name !== name) { const at = l => { const c = l.map(r => parseFloat(val(r, 'Coins'))).filter(n => !isNaN(n)); return c.length ? Math.min(...c) : 1e6; }, k = [...faces.map((f, i) => [f.id, w.out.has(f.id) ? 1e9 : w.by.has(f.id) ? at(w.by.get(f.id)) : 1e7, i]), ...own.map((r, i) => [val(r, 'ID'), at([r]), i])]; S.order = { name, ids: k.sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]) }; }
+  const has = new Set(S.order.ids); S.order.ids.unshift(...own.map(r => val(r, 'ID')).filter(i => !has.has(i))); S.order.ids.push(...faces.map(f => f.id).filter(i => !has.has(i))); return S.order.ids;
 }
+function work(page, name) {
+  const w = written(), q = S.find.trim().toLowerCase(), mine = FACES.filter(f => !name || f.who === name), loose = [...w.own, ...[...w.by].filter(([f]) => !BYID.has(f)).flatMap(x => x[1])].filter(r => !name || (val(r, 'Character') || 'Neutral') === name);
+  function drawTabs() { const w = written(), d = mine.filter(f => w.by.has(f.id) || w.out.has(f.id)).length; $('#tabs').innerHTML = `<button class="on"><span>All cards</span><small>${mine.length ? `${d} of ${mine.length}` : loose.length}</small></button>`; } work.tabs = name ? drawTabs : null; if (name) drawTabs();
+  const box = el('div', 'work three'), rows = el('div', 'rows'); page.append(box); box.append(rows, side()); if (!OLD) rows.append(askFile());
+  const own = new Map(loose.map(r => [val(r, 'ID'), r])), list = order(name || '*', mine, loose, w).map(i => own.get(i) || BYID.get(i)).filter(Boolean).filter(x => x.ref ? !S.todo && (!q || hitRec(x, q)) : (!name || x.who === name) && (!q || hitFace(x, q) || (w.by.get(x.id) || []).some(r => hitRec(r, q))) && (!S.todo || !w.by.has(x.id) && !w.out.has(x.id) || S.sel?.from === x.id));
+  const row = (x, w) => { if (!x.ref) return pair(x, w); const p = el('div', 'pair'), n = el('div', 'new'); n.append(card(x)); p.append(n); return p; };
+  if (list.length) rows.append(el('div', 'pair heads', `<div>${esc(src())}</div><div class="new">New version</div>`)); for (const x of list.slice(0, S.shown)) rows.append(row(x, w));
+  if (list.length > S.shown) { const more = el('div', 'empty', 'More…'); rows.append(more); new IntersectionObserver((s, o) => { if (!s[0].isIntersecting) return; o.disconnect(); const at = S.shown; S.shown += 60; const w2 = written(); more.before(...list.slice(at, S.shown).map(x => row(x, w2))); if (S.shown >= list.length) more.remove(); else o.observe(more); }, { rootMargin: '900px' }).observe(more); }
+  if (!list.length && OLD) rows.append(el('div', 'empty', q ? 'Nothing matches.' : S.todo ? 'Nothing left to write here.' : 'Nothing here yet. Press New Card to write one.'));
+}
+const CROSS = '<svg class="cross" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M2 5 98 95M98 5 2 95" vector-effect="non-scaling-stroke"/></svg>';
 function pair(f, w) {
   const p = el('div', 'pair' + (w.out.has(f.id) ? ' out' : '')); p.dataset.id = f.id; const a = el('div', 'entry' + (S.sel?.from === f.id ? ' sel' : ''), sourceHtml(f.face)); a.style.background = f.color; if (f.side) a.querySelector('.kind').textContent += ' · other side of ' + f.side; a.onclick = e => { e.stopPropagation(); openBoth(f); };
-  const t = el('div', 'tools'); t.style.background = f.color; t.append(w.out.has(f.id) ? btn('undo', '', () => leaveOut(f, false), 'tool', 'Put it back') : btn('x', '', () => leaveOut(f, true), 'tool del', 'Leave this one out of the new game')); a.append(t); p.append(a);
-  const n = el('div', 'new'), l = w.by.get(f.id) || []; p.append(n); l.forEach(r => n.append(card(r, f)));
-  if (w.out.has(f.id) && !l.length) { const o = el('div', 'outnote', 'Left out'); o.append(btn('undo', 'Put it back', () => leaveOut(f, false))); n.append(o); }
+  const t = el('div', 'tools'); t.style.background = f.color; t.append(w.out.has(f.id) ? btn('undo', '', () => leaveOut(f, false), 'tool', 'Put it back') : btn('trash', '', () => leaveOut(f, true), 'tool del', 'Delete: put an X over it')); a.append(t); if (w.out.has(f.id)) a.insertAdjacentHTML('beforeend', CROSS); p.append(a);
+  const n = el('div', 'new'), l = w.out.has(f.id) ? [] : w.by.get(f.id) || []; p.append(n); l.forEach(r => n.append(card(r, f)));
+  if (w.out.has(f.id) && !l.length) { const o = el('div', 'outnote', w.by.has(f.id) ? 'Deleted, with its new version' : 'Deleted'); o.append(btn('undo', 'Put it back', () => leaveOut(f, false))); n.append(o); }
   else if (!l.length) { const x = el('div', 'write'); x.append(btn('plus', 'Write the new version', () => begin(f), '')); if (E.game[f.id]) x.append(btn('', 'start from the one in the game', () => begin(f, E.game[f.id]), 'from', E.game[f.id].n + '\n' + E.game[f.id].x)); n.append(x); }
   else n.append(btn('plus', 'Another version', () => begin(f), 'again'));
   return p;
 }
 function redo(from) { const old = from && document.querySelector(`.pair[data-id="${CSS.escape(from)}"]`), f = BYID.get(from); if (old && f) { old.replaceWith(pair(f, written())); work.tabs?.(); } else render(true); }
 /** Both sides at once: the old card with its preview, and its new version ready to write (a blank one if there is none yet). */
-function openBoth(f) { if (S.sel?.from === f.id) return; const w = written(), l = w.by.get(f.id); if (l) choose({ from: f.id, ref: l[0].ref }, true); else if (w.out.has(f.id)) choose({ from: f.id }); else begin(f); }
-function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; if (g) { v.Name = g.n; v.Text = g.x; if (g.k !== 'Vision') v.Value = g.v; } const ref = addRow('Cards', v); if (g) later(); choose({ from: f.id, ref }, true); }
+function openBoth(f) { if (S.sel?.from === f.id) return; const w = written(), l = !w.out.has(f.id) && w.by.get(f.id); if (l) choose({ from: f.id, ref: l[0].ref }, true); else if (w.out.has(f.id)) choose({ from: f.id }); else begin(f); }
+function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; if (g) { v.Name = g.n; v.Text = g.x; v.Coins = g.c; if (g.k !== 'Vision') v.Value = g.v; } const ref = addRow('Cards', v); if (g) later(); choose({ from: f.id, ref }, true); }
 function addNew(tab, name) {
   if (tab !== 'Cards') { const v = { Status: 'Update' }; if (TABS[tab].id === 'ID') v.ID = newId({ Enemies: 'E', Omens: 'O', Characters: 'H' }[tab]); S.find = ''; const ref = addRow(tab, v); S.sel = { ref }; render(); focusIn(ref); return; }
-  S.find = ''; S.todo = false; const ref = addRow('Cards', { ID: newId('V'), From: '', Character: name || 'Neutral', Kind: 'Inscription', Status: 'Update' }); S.sel = { ref }; const to = '#/' + ['Cards', name, 'Your own'].map(encodeURIComponent).join('/'); S.focus = ref; if (location.hash === to) { render(); focusIn(ref); } else location.hash = to;
+  S.find = ''; S.todo = false; const ref = addRow('Cards', { ID: newId('V'), From: '', Character: name || 'Neutral', Kind: 'Inscription', Status: 'Update' }); S.sel = { ref }; const to = '#/' + ['Cards', name].map(encodeURIComponent).join('/'); S.focus = ref; if (location.hash === to) { render(); focusIn(ref); } else location.hash = to;
 }
-function leaveOut(f, yes) { const w = written(), had = w.out.get(f.id); if (yes && !had) addRow('Cards', { ID: newId('X'), From: f.id, Character: f.who, Status: 'Left out' }); else if (!yes && had) { if (had.row) setVal(had.ref, 'Status', 'Delete'); else delete S.drafts[had.ref]; } saveStore(); hud(); later(); redo(f.id); if (yes) toast(`Left out. The ${src()} card itself is untouched.`, false, () => leaveOut(f, false)); }
+function leaveOut(f, yes) { const w = written(), had = w.out.get(f.id); if (yes && !had) addRow('Cards', { ID: newId('X'), From: f.id, Character: f.who, Status: 'Left out' }); else if (!yes && had) { if (had.row) setVal(had.ref, 'Status', 'Delete'); else delete S.drafts[had.ref]; } if (yes && S.sel?.from === f.id) S.sel = { from: f.id }; saveStore(); hud(); later(); redo(f.id); preview(); if (yes) toast('Deleted.', false, () => leaveOut(f, false)); }
 /** Open something. A new version nobody wrote in is dropped again. */
 function choose(to, focus) {
   const was = S.sel; if (was && to && was.ref === to.ref && was.from === to.from && !focus) return; S.sel = to; let gone = null;
@@ -224,10 +229,10 @@ function bin(page) {
 
 // ----- the preview -------------------------------------------------------------------------------------------------------
 function side() { const s = el('aside', 'side'); s.id = 'side'; s.onclick = e => e.stopPropagation(); return s; }
-const drawn = new Map(); async function drawFace(f) { const k = f.id + JSON.stringify(f.face); if (!drawn.has(k)) { if (drawn.size > 60) drawn.clear(); drawn.set(k, import('./cardsmith/draw.js').then(m => m.drawCard(f.face, '#ffffff'))); } return drawn.get(k); }
+const drawn = new Map(); async function drawFace(f) { const k = f.id + JSON.stringify(f.face); if (!drawn.has(k)) { if (drawn.size > 60) drawn.clear(); drawn.set(k, import('./cardsmith/draw.js').then(m => m.drawCard(f.face, '#ffffff', 2, OLD.kinds))); } return drawn.get(k); }
 function preview() {
   const s = $('#side'); if (!s) return; const y = s.scrollTop, r = S.sel?.ref ? record(S.sel.ref) : null, f = BYID.get(S.sel?.from || (r && val(r, 'From'))), tab = here()[0]; if (!r && !f || tab === 'Cards' && !f) { s.innerHTML = '<div class="none">Click a card to preview</div>'; return; }
-  const box = el('div', 'cards2'), col = (h, x) => { const d = el('div', '', h ? `<h4>${h}</h4>` : ''); if (x) d.append(x); box.append(d); return d; }, frag = [el('h3', '', 'Preview'), box]; const old1 = () => { if (!f) return; const old = $('#side .face'), d = col(''); d.classList.add('face'); d.dataset.id = f.id; if (old?.dataset.id === f.id && old.querySelector('canvas')) d.append(old.querySelector('canvas')); else drawFace(f).then(c => { if (d.isConnected) { const m = c.cloneNode(); m.getContext('2d').drawImage(c, 0, 0); m.removeAttribute('style'); d.append(m); } }).catch(() => { /* its words are in the list */ }); }; if (tab === 'Cards') { old1(); s.replaceChildren(...frag); return; }
+  const box = el('div', 'cards2'), col = (h, x) => { const d = el('div', '', h ? `<h4>${h}</h4>` : ''); if (x) d.append(x); box.append(d); return d; }, frag = [el('h3', '', 'Preview'), box]; const old1 = () => { if (!f) return; const old = $('#side .face'), d = col(''); d.classList.add('face'); d.dataset.id = f.id; if (written().out.has(f.id)) d.insertAdjacentHTML('beforeend', CROSS); if (old?.dataset.id === f.id && old.querySelector('canvas')) d.append(old.querySelector('canvas')); else drawFace(f).then(c => { if (d.isConnected) { const m = c.cloneNode(); m.getContext('2d').drawImage(c, 0, 0); m.removeAttribute('style'); d.append(m); } }).catch(() => { /* its words are in the list */ }); }; if (tab === 'Cards') { old1(); s.replaceChildren(...frag); return; }
   if (r && (r.tab === 'Enemies' || r.tab === 'Omens')) { const foe = r.tab === 'Enemies', p = +val(r, 'Picture'); col('', scaled(cardEl({ foe: true, name: val(r, 'Name'), value: foe ? val(r, 'Value') : null, vision: !foe, text: val(r, 'Text'), signs: val(r, 'Sign') ? [[val(r, 'Sign'), val(r, 'Number')]] : [], pic: foe && p >= 1 && p <= 25 ? `background-image:url(art/enemies/${p}.webp)` : foe ? '' : omenPic(val(r, 'ID')) }), 1.8)); frag.push(tipEl({ name: val(r, 'Name'), under: foe ? 'Enemy' : 'Omen', text: val(r, 'Text') })); }
   else if (r && r.tab === 'Words') { const w = val(r, 'Word'), l = w ? records('Cards').filter(live).filter(x => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(val(x, 'Text'))) : []; _words = null; frag.push(tipEl({ name: w, under: `${l.length} of your new cards use it`, text: val(r, 'Meaning') })); }
   else if (r) frag.push(tipEl({ name: val(r, TITLE(r.tab)), under: r.tab === 'Settings' ? val(r, 'Value') : 'Character', text: val(r, TEXT(r.tab)) }));
@@ -240,12 +245,12 @@ function pickArt(r) {
 }
 
 // ----- settings, and starting ----------------------------------------------------------------------------------------------
-function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; const m = $('#setMsg'); m.className = 'msg'; m.textContent = OLD ? `${FACES.length} ${src()} cards are loaded in this browser.` : ''; $('#setup').showModal(); }
+function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; const m = $('#setMsg'); m.className = 'msg'; m.textContent = OLD ? `${FACES.length} old cards are loaded in this browser.` : ''; $('#setup').showModal(); }
 async function start() {
   loadStore(); S.data = await kept('sheet-v2') || snapshot(); takeOld(await kept('old-cards'));
   // (a blank new version left from last time is dropped)
   for (const ref in S.drafts) if (!S.drafts[ref].row && !record(ref)?.dirty) delete S.drafts[ref];
-  addEventListener('hashchange', () => { if (S.focus) { render(); focusIn(S.focus); S.focus = null; return; } S.sel = null; S.find = ''; S.finding = false; render(); }); document.addEventListener('click', e => { if (S.sel && e.target.isConnected && !e.target.closest('dialog, #toast, #top')) choose(null); });
+  addEventListener('hashchange', () => { if (S.focus) { render(); focusIn(S.focus); S.focus = null; return; } S.sel = null; S.find = ''; S.finding = false; S.order = null; render(); }); document.addEventListener('click', e => { if (S.sel && e.target.isConnected && !e.target.closest('dialog, #toast, #top')) choose(null); });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]') && (here()[0] in TABS)) { e.preventDefault(); if (!$('#find')) { S.finding = true; render(true); } $('#find').select(); } else if (e.key === 'Escape' && S.sel && !document.querySelector('dialog[open]')) { document.activeElement?.blur(); choose(null); } });
   $('#setClose').onclick = () => $('#setup').close(); $('#artClose').onclick = () => $('#artPick').close(); $('#setPrivate').onchange = e => e.target.files[0] && pickOld(e.target.files[0]); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } saveStore(); await reload(); $('#setMsg').textContent = _conn[1]; };
   render(); reload().then(() => dirty().length && save()); freshOld();

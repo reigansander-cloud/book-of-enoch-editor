@@ -6,7 +6,7 @@
 
 For the new game (`Crawl/`). Google Sheet ⇄ Apps Script web app (`sheet/Code.gs`) ⇄ this page. Everything saves a moment after you stop typing. The page opens ready to use (`sheet_link.js`), so **anyone with the address can edit the sheet**.
 
-- **Cards:** choose a character, then a kind. The old card is on the left; its preview is in the middle, and its new version is on the right. Clicking either one opens both. A card can have several versions, be deleted (see Recently deleted) or be left out. **New card** makes one that comes from nothing.
+- **Cards:** choose a character. One list, not split by type: the old card on the left, its preview in the middle, its new version on the right. Clicking either one opens both. Old cards can't be edited; deleting one puts an X over it (Status `Left out` in the sheet) and it can be put back. A card can have several versions. **New Card** makes one that comes from nothing. The list holds still while you work and is put in order of Coin cost when you come back to it: priced, unpriced, still to write, deleted.
 - **Enemies, Omens, Characters, Words, Settings:** one list each.
 - The old cards are private. They come from `private_cards.js`, which is not in this repository: choose it once under Settings, and it stays in that browser.
 

@@ -17,13 +17,13 @@ function markup(s) {
   return esc(s).replace(/\[b\]/g, '<b>').replace(/\[\/b\]/g, '</b>').replace(/\[i\]/g, '<i>').replace(/\[\/i\]/g, '</i>').replace(/\[color:([#\w(), .%]+)\]/g, '<span style="color:$1;font-weight:bold">').replace(/\[\/color\]/g, '</span>').replace(/\[icon:(https:\/\/[^\]\s]+)\]/g, '<img src="$1" alt="">').replace(/\[icon:[^\]]*\]/g, '').replace(/\n/g, '<br>');
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
-const kindOf = e => (e.fabled ? 'Fabled ' : e.basic ? 'Basic ' : '') + (e.supertype === 'token' ? 'Token ' + cap(e.token_type || '') : cap(e.supertype)) + (e.subtype ? ' - ' + e.subtype : '');
+const kindOf = e => (e.grade ? e.grade + ' ' : '') + (e.fabled ? 'Fabled ' : e.basic ? 'Basic ' : '') + (e.supertype === 'token' ? 'Token ' + cap(e.token_type || '') : cap(e.supertype)) + (e.subtype ? ' - ' + e.subtype : '');
 const NOVALUE = /^(Moment|Condition|Income)$/;
 const STAT = { Pws: '#b91c1c', PRWS: '#b91c1c', Atk: '#b91c1c', Amr: '#1d4ed8', Dur: '#7e22ce' };
 const pips = (l, q) => (l || []).length ? `<div class="cost">${l.map((u, i) => `<span><img src="${safeUrl(u)}" alt="">${q && q[i] ? '<i>?</i>' : ''}</span>`).join('')}</div>` : '';
 function sourceHtml(e) {
   const bonus = e.supertype === 'Income' ? (e.bonus_mode === 'ability' ? (e.bonus_ability ? `<div class="say">Bonus: ${markup(e.bonus_ability)}</div>` : '') : pips(e.bonus_cost_icons)) : '';
-  return `${NOVALUE.test(e.supertype) ? '' : `<div class="val">${esc(e.influence || 'X')}</div>`}<div class="body"><span class="name">${esc(e.name || 'Untitled')}</span><span class="kind">${esc(kindOf(e))}</span>${pips(e.cost_icons, e.cost_question)}${e.ability ? `<div class="say">${markup(e.ability)}</div>` : ''}${bonus}${e.flavor_text ? `<div class="flavor">${esc(e.flavor_text)}</div>` : ''}${(e.stats || []).length ? `<div class="chips">${e.stats.map(s => `<span class="chip" style="color:${STAT[s.name] || '#525252'}">${esc(/PRWS|Atk/.test(s.name) ? 'Pws' : s.name)} ${esc(s.value)}</span>`).join('')}</div>` : ''}</div>`;
+  return `${NOVALUE.test(e.supertype) || e.grade != null && !e.influence ? '' : `<div class="val">${esc(e.influence || 'X')}</div>`}<div class="body"><span class="name">${esc(e.name || 'Untitled')}</span><span class="kind">${esc(kindOf(e))}</span>${pips(e.cost_icons, e.cost_question)}${e.ability ? `<div class="say">${markup(e.ability)}</div>` : ''}${e.note ? `<div class="say"><i>${esc(e.note)}</i></div>` : ''}${safeUrl(e.link) ? `<div class="say"><a href="${safeUrl(e.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">See it on the web</a></div>` : ''}${bonus}${e.flavor_text ? `<div class="flavor">${esc(e.flavor_text)}</div>` : ''}${(e.stats || []).length ? `<div class="chips">${e.stats.map(s => `<span class="chip" style="color:${STAT[s.name] || s.color || '#525252'}">${esc(/PRWS|Atk/.test(s.name) ? 'Pws' : s.name)} ${esc(s.value)}</span>`).join('')}</div>` : ''}</div>`;
 }
 
 // ----- the game's side -----

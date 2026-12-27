@@ -7,4 +7,4 @@ const ready = Promise.all([
 ]);
 // CardSmith's shared card kinds
 const KINDS = Object.entries({ token: 'permanent', Income: 'income', Battlefield: 'battlefield', Condition: 'instant', Alteration: 'modifier', Moment: 'instant', Structure: 'permanent', Unit: 'permanent' }).map(([name, template_type]) => ({ name, template_type }));
-export async function drawCard(card, color, scale = 2) { await ready; return renderFolderEntryToCanvas(card, scale, KINDS, /^#0{6}$/.test(color || '') ? '#fafaf7' : color); }
+export async function drawCard(card, color, scale = 2, kinds = []) { await ready; return renderFolderEntryToCanvas(card, scale, [...KINDS, ...(kinds || [])], /^#0{6}$/.test(color || '') ? '#fafaf7' : color); }
