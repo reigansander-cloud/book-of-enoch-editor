@@ -14,7 +14,7 @@
  * POST {key, shelve:[{page, to}…]}   sets pages aside: renamed and hidden, nothing in them is changed. Right-click a tab to show one again
  * POST {key, edits:[{tab, row, match:{column, value}, values:{header: text}}]}   row 0 adds a row
  */
-var PAGES = ['Cards', 'Enemies', 'Omens', 'Hands', 'Words', 'Settings'];
+var PAGES = ['Cards', 'Enemies', 'Omens', 'Hands', 'Words', 'Settings', 'Card notes'];   // Card notes: what the user writes about a card in their own copy of the game
 
 function key_() { var p = PropertiesService.getScriptProperties(), k = p.getProperty('EDITOR_KEY'); if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 16); p.setProperty('EDITOR_KEY', k); } return k; }
 function rev_(up) { var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('REV')) || 1; if (up) p.setProperty('REV', String(++n)); return n; }
