@@ -23,10 +23,12 @@ const lacking = c => [...(c.Kind === 'Permanent' && !(BASE.get(c.ID)?.Kind === '
 const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const c = card(S.at), same = asIs(c), l = same ? [] : lacking(c), t = $('#mine .take'); if (b.dataset.same !== String(same)) { b.dataset.same = same; b.classList.toggle('keep', same); b.innerHTML = SVG(ICON[same ? 'keep' : 'yes'], 28); } b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : same ? 'Good as is (Ctrl+Enter)' : 'Confirm your changes (Ctrl+Enter)'; b.setAttribute('aria-label', b.title); if (t) t.disabled = same; };
 /** The value from 1 to 10 that the fewest confirmed Permanents have; the highest of them on a tie. Shown dim in an empty value box. */
 function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (YES(c.Status) && c.Kind === 'Permanent' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
-const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = card(S.at)?.Kind !== 'Permanent' ? '' : leastUsed(order().filter(x => x.done).map(x => card(x.id))); };
-let _order = null; const stale = () => { _order = null; };
-/** Every card, in the queue's order. */
-function order() { return _order ||= [...new Set([...[...BASE.keys()].filter(id => MORE.get(id).why.length || S.rows.has(id)), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
+const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = card(S.at)?.Kind !== 'Permanent' ? '' : leastUsed(all().filter(x => x.done).map(x => card(x.id))); };
+let _all = null; const stale = () => { _all = null; }, seen = new Set(); // seen: finished since the page was opened, so the back button still reaches them
+/** Every card there was to go through, finished or not, in the queue's order. */
+function all() { return _all ||= [...new Set([...[...BASE.keys()].filter(id => MORE.get(id).why.length || S.rows.has(id)), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
+/** What the queue shows: only what is left. */
+const order = () => all().filter(x => !x.done || x.id === S.at || seen.has(x.id));
 const front = () => order().find(x => !x.done)?.id ?? null, spot = id => order().findIndex(x => x.id === id);
 function set(id, values) { const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id), Status: 'Update' }, { ...d }); Object.assign(d, values); if (!('Status' in values) && YES(card(id).Status)) d.Status = asIs(card(id)) ? 'Good' : 'Changed'; if ('Place' in values || 'Status' in values) stale(); S.touched = true; keepDrafts(); hud(); later(); }
 
@@ -69,10 +71,10 @@ async function save() {
 }
 let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
-  const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
-  $('#count').innerHTML = `${n.toLocaleString('en-GB')} <small>of ${l.length.toLocaleString('en-GB')}</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
+  const c = $('#conn'), l = all(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
+  $('#count').innerHTML = `${(l.length - n).toLocaleString('en-GB')} <small>left</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
   const use = {}; for (const x of l) { const q = card(x.id); if (YES(q.Status)) for (const h of q.Hand === ALL ? HANDS.map(h => h[0]) : q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
-  lock(); hint(); const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
+  lock(); hint(); const i = S.at ? spot(S.at) : order().length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
 
@@ -141,7 +143,7 @@ function finish(status) {
   if (status === 'Good' && !BASE.has(id) && blank(c)) { toast('Write something first, or circle back to it.', true); $('#mine .text').focus(); return; }
   if (status === '' && !wasDone && l.filter(x => !x.done).length === 1) { toast('This is the last one left.', true); return; }
   if (status !== 'Good' && isNew(id) && !S.rows.has(id) && blank(c)) { drop(id); S.at = null; return show(back || front()); }
-  set(id, status ? { Status: status === 'Good' && !asIs(c) ? 'Changed' : status } : { Status: 'Update', Place: String(Math.floor(Math.max(...l.map(x => x.at))) + 1) }); later(60); show(back && back !== id && BASE.has(back) | S.rows.has(back) | back in S.drafts ? back : wasDone && nx ? nx : front());
+  if (status) seen.add(id); else seen.delete(id); set(id, status ? { Status: status === 'Good' && !asIs(c) ? 'Changed' : status } : { Status: 'Update', Place: String(Math.floor(Math.max(...all().map(x => x.at))) + 1) }); later(60); show(back && back !== id && BASE.has(back) | S.rows.has(back) | back in S.drafts ? back : wasDone && nx ? nx : front());
 }
 function addNew() {
   const id = S.at, l = order(), i = id ? spot(id) : l.length, c = id ? card(id) : null; if (id && isNew(id) && blank(c)) { $('#mine .name').focus(); return; } const lo = l[i - 1]?.at ?? 0, hi = id ? l[i].at : lo + 2, to = 'NEW-' + Date.now().toString(36).toUpperCase();
