@@ -85,6 +85,20 @@ function hud() { const c = $('#conn'); if (!c) return; const n = dirty().length;
 const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest('#page'); };
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.textContent = m; if (undo) { const b = el('button', '', 'Undo'); b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
 
+// ----- inspiration (private): the source cards, from a file chosen once in Settings, kept in this browser only -----------------
+let FROM = null; const takeFrom = o => { if (!o || !o.links || !o.cards) return false; FROM = o; return true; }, _drawn = new Map();
+async function pickFrom(file) {
+  const m = $('#setMsg'); let o = null; try { const t = await file.text(); o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { /* not it */ }
+  if (!takeFrom(o)) { m.textContent = 'That is not the inspiration file (Editor/private_inspiration.js).'; m.className = 'msg bad'; return; } _drawn.clear(); await keep('inspiration', o); m.textContent = `${Object.keys(FROM.links).length} cards have an inspiration card. Only this browser has them.`; m.className = 'msg ok'; render();
+}
+function drawFrom(id) { if (!_drawn.has(id)) { if (_drawn.size > 60) _drawn.clear(); _drawn.set(id, import('./cardsmith/draw.js').then(m => m.drawCard(FROM.cards[id].face, '#ffffff', 2, FROM.kinds))); } return _drawn.get(id); }
+/** Beside the open card: what it was made from. */
+function inspiration(r) {
+  const s = $('#side'); if (!s) return; if (!r) { s.innerHTML = '<div class="none">Click a card to see its inspiration</div>'; return; } const l = (FROM?.links[val(r, 'ID')] || []).filter(i => FROM.cards[i]), key = val(r, 'ID') + '|' + l.join(); if (s.dataset.of === key && s.querySelector('.from')) return; s.dataset.of = key; s.scrollTop = 0;
+  const box = el('div', 'from', `<h3>Inspiration${l.length > 1 ? ` (${l.length})` : ''}</h3>`); s.replaceChildren(box); if (!FROM) { box.append(el('div', 'none', 'Choose the inspiration file in Settings.')); return; } if (!l.length) { box.append(el('div', 'none', 'This card has no inspiration card.')); return; }
+  for (const i of l) { const c = FROM.cards[i], d = el('div', 'src', `<h4>${esc(c.game)}</h4>`), hold = el('div', 'face'); d.append(hold); if (/^https:/.test(c.face.link || '')) { const a = el('a', '', 'See it on the web'); a.href = c.face.link; a.target = '_blank'; a.rel = 'noopener'; d.append(a); } box.append(d); drawFrom(i).then(k => { const m = k.cloneNode(); m.getContext('2d').drawImage(k, 0, 0); m.removeAttribute('style'); hold.append(m); }).catch(() => { hold.innerHTML = `<b>${esc(c.face.name)}</b><p>${esc(String(c.face.ability || '').replace(/\[[^\]]*\]/g, ''))}</p>`; }); }
+}
+
 // ----- where you are -------------------------------------------------------------------------------------------
 const here = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), go = (...p) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
 const live = r => val(r, 'Status') !== 'Delete', HAND = new Map(E.hands.map(h => [h.name, h])), hue = r => HAND.get(val(r, 'Hand'))?.color || '#b9b3a6';
@@ -126,7 +140,7 @@ function order(name, l) {
 function work(page, name, changed) {
   const q = S.find.trim().toLowerCase(), all = records('Cards').filter(live).filter(r => !name || val(r, 'Hand') === name || now(S.sel?.ref || '') === r.ref), isNew = r => val(r, 'Status') !== 'Good', by = new Map(all.map(r => [val(r, 'ID'), r]));
   for (const [t, n, on, to] of [['All cards', all.length, !changed, ['Cards', name || 'all']], ['Changed', all.filter(isNew).length, !!changed, ['Cards', name || 'all', 'Changed']]]) { const b = el('button', on ? 'on' : '', `<span>${t}</span><small>${n}</small>`); if (t === 'Changed') b.querySelector('small').id = 'changed', b.title = 'Changed here, and not in the game yet'; b.onclick = () => go(...to); $('#tabs').append(b); }
-  const box = el('div', 'work'), rows = el('div', 'rows two-up'); page.append(box); box.append(rows); const list = order((name || '*') + (changed ? '/changed' : ''), all).map(i => by.get(i)).filter(Boolean).filter(r => (!changed || isNew(r)) && (!q || hitRec(r, q)) || now(S.sel?.ref || '') === r.ref);
+  const box = el('div', 'work'), rows = el('div', 'rows two-up'), aside = side(); page.append(box); box.append(rows, aside); inspiration(S.sel?.ref ? record(S.sel.ref) : null); const list = order((name || '*') + (changed ? '/changed' : ''), all).map(i => by.get(i)).filter(Boolean).filter(r => (!changed || isNew(r)) && (!q || hitRec(r, q)) || now(S.sel?.ref || '') === r.ref);
   for (const r of list.slice(0, S.shown)) rows.append(card(r));
   if (list.length > S.shown) { const more = el('div', 'empty', 'More…'); rows.append(more); new IntersectionObserver((x, o) => { if (!x[0].isIntersecting) return; o.disconnect(); const at = S.shown; S.shown += 60; more.before(...list.slice(at, S.shown).map(r => card(record(r.ref) || r))); if (S.shown >= list.length) more.remove(); else o.observe(more); }, { rootMargin: '900px' }).observe(more); }
   if (!list.length) rows.append(el('div', 'empty', q ? 'Nothing matches.' : changed ? 'Nothing changed: every card here is as it is in the game.' : 'Nothing here yet.'));
@@ -203,7 +217,7 @@ function bin(page) {
 // ----- the preview -------------------------------------------------------------------------------------------------------
 function side() { const s = el('aside', 'side'); s.id = 'side'; s.onclick = e => e.stopPropagation(); return s; }
 function preview() {
-  const s = $('#side'); if (!s) return; const y = s.scrollTop, r = S.sel?.ref ? record(S.sel.ref) : null; if (!r) { s.innerHTML = '<div class="none">Click one to preview</div>'; return; }
+  const s = $('#side'); if (!s) return; const y = s.scrollTop, r = S.sel?.ref ? record(S.sel.ref) : null; if (here()[0] === 'Cards') return inspiration(r); if (!r) { s.innerHTML = '<div class="none">Click one to preview</div>'; return; }
   const box = el('div', 'cards2'), col = (h, x) => { const d = el('div', '', h ? `<h4>${h}</h4>` : ''); if (x) d.append(x); box.append(d); return d; }, frag = [el('h3', '', 'Preview'), box];
   if (r && (r.tab === 'Enemies' || r.tab === 'Omens')) { const foe = r.tab === 'Enemies', p = +val(r, 'Picture'); col('', scaled(cardEl({ foe: true, name: val(r, 'Name'), value: foe ? val(r, 'Value') : null, vision: !foe, text: val(r, 'Text'), signs: val(r, 'Sign') ? [[val(r, 'Sign'), val(r, 'Number')]] : [], pic: foe && p >= 1 && p <= 25 ? `background-image:url(art/enemies/${p}.webp)` : foe ? '' : omenPic(val(r, 'ID')) }), 1.8)); frag.push(tipEl({ name: val(r, 'Name'), under: foe ? 'Enemy' : 'Omen', text: val(r, 'Text') })); }
   else if (r && r.tab === 'Words') { const w = val(r, 'Word'), l = w ? records('Cards').filter(live).filter(x => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(val(x, 'Text'))) : []; _words = null; frag.push(tipEl({ name: w, under: `${l.length} cards use it`, text: val(r, 'Meaning') })); }
@@ -217,14 +231,14 @@ function pickArt(r) {
 }
 
 // ----- settings, and starting ----------------------------------------------------------------------------------------------
-function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = ''; $('#setup').showModal(); }
+function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = FROM ? `${Object.keys(FROM.links).length} inspiration cards are loaded in this browser.` : ''; $('#setup').showModal(); }
 async function start() {
-  loadStore(); S.data = await kept('sheet-v3') || snapshot();
+  loadStore(); S.data = await kept('sheet-v3') || snapshot(); takeFrom(await kept('inspiration'));
   // (a blank new version left from last time is dropped)
   for (const ref in S.drafts) if (!S.drafts[ref].row && !record(ref)?.dirty) delete S.drafts[ref];
   addEventListener('hashchange', () => { if (S.focus) { render(); focusIn(S.focus); S.focus = null; return; } S.sel = null; S.find = ''; S.finding = false; S.order = null; render(); }); document.addEventListener('click', e => { if (S.sel && e.target.isConnected && !e.target.closest('dialog, #toast, #top')) choose(null); });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]') && (here()[0] in TABS)) { e.preventDefault(); if (!$('#find')) { S.finding = true; render(true); } $('#find').select(); } else if (e.key === 'Escape' && S.sel && !document.querySelector('dialog[open]')) { document.activeElement?.blur(); choose(null); } });
-  $('#setClose').onclick = () => $('#setup').close(); $('#artClose').onclick = () => $('#artPick').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } saveStore(); await reload(); $('#setMsg').textContent = _conn[1]; };
+  $('#setPrivate').onchange = e => e.target.files[0] && pickFrom(e.target.files[0]); $('#setClose').onclick = () => $('#setup').close(); $('#artClose').onclick = () => $('#artPick').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } saveStore(); await reload(); $('#setMsg').textContent = _conn[1]; };
   render(); reload().then(() => dirty().length && save());
   // stay in step with the sheet: a small question every 20 seconds, and everything again only when something in it has changed
   const look = async () => { if (!S.url || S.saving || dirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) reload(); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);

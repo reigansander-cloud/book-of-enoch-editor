@@ -74,3 +74,4 @@ dialog { background: var(--pop); color: var(--fg); border: 1px solid var(--line)
 .two-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; } .two-up > .empty { grid-column: 1 / -1; } .st.Update { background: #fbe3a6; color: #7a5200; } .edit .again { color: #262626; margin-top: 8px; }
 @media (max-width: 860px) { .two-up { grid-template-columns: minmax(0, 1fr); } }
 .edit .again[hidden] { display: none; }
+.from .src { margin-bottom: 18px; } .from .src h4 { margin: 0 0 6px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; font-weight: 400; color: var(--dim); text-align: center; } .from canvas { width: 100%; height: auto; display: block; border-radius: 10px; } .from a { display: inline-block; margin-top: 6px; }
