@@ -1,125 +1,57 @@
-// Book of Enoch: previews drawn like the game (Game/Enoch.Godot/Scripts/CardNode.cs, Look.cs and Table.cs). The card in its charcoal
-// frame with its badge, the pop-up beside it with the four signs in place of their words, and a page of the book.
+// Book of Enoch: how a card looks, both ways round. An entry as CardSmith shows it, and a card and its pop-up as the game draws them (Crawl.Godot/Scripts/CardNode.cs, Tip.cs).
 'use strict';
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const SVG = (d, n = 14) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>', copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>', search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  grid: '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/>', skull: '<path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>', eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>', undo: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>', x: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>', sheet: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+};
+const icon = (k, n) => SVG(I[k], n);
 
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-
-// ----- the words the game puts a sign for (Look.Signs) -----
-const SIGNS = [
-  [/\b[Ii]nk\b/g, 'ink'], [/\bR(evelation|EVELATION)\b/g, 'revelation'],
-  [/\b([Ss]crap(e|es|ed|ing)|[Dd]efac(e|es|ed|ing|ement|ements)|[Mm]ar(s|red|ring)?)\b/g, 'mar'], [/\b([Ii]lluminat(e|es|ed|ing)|illumination)\b/g, 'illuminate'],
-  [/\bCoins?\b/g, 'coin'], [/\bEdge\b/g, 'prowess'], [/\bCalligraphy\b/g, 'calligraphy'], [/\bMist\b/g, 'mist'], [/\bDuration\b/g, 'duration'], [/\bRenewal\b/g, 'vitality'],
-  // what a card or a blot has been given
-  [/\bRot(s|ted)?\b/g, 'st_poison'], [/(?<!\bThe )\bFading\b/g, 'st_fading'], [/\b[Rr]edact(s|ed|ing)?\b/g, 'st_suppress'], [/\bCipher\b/g, 'st_spying'], [/\bGold Leaf\b/g, 'st_bounty'], [/\bTear\b/g, 'st_rupture'], [/\bIsolated\b/g, 'st_isolated'], [/\bBleeds?\b/g, 'st_wound'], [/\bSand\b/g, 'st_sand'],
-  [/\bResonance\b/g, 'st_power'], [/\bSparks?\b/g, 'st_charge'], [/\bPatience\b/g, 'st_patience'], [/\bCitations?\b/g, 'st_accolade'], [/\bFlurry\b/g, 'st_frenzy'], [/\bReverence\b/g, 'st_worship'],
-  // CardSmith's own icons, for the words that have one there
-  [/\b(Invoke[ds]?|Exhaust(ed)?)\b/g, 'cs_exhaust'], [/\bInscribed\b/g, 'impact'], [/\bUpon Erasure\b/g, 'aftershock'], [/\bPlay this when\b/g, 'interrupt'], [/\b([Rr]ead(y|ied)|[Uu]nexhaust)\b/g, 'ready'],
-];
-function signed(s) {
-  let h = String(s).replace(/\brevelation\b/g, 'page');
-  SIGNS.forEach(([re, n], i) => { h = h.replace(re, w => `\u0001${String.fromCharCode(0xE000 + i)}${w}\u0002`); });
-  return esc(h).replace(/\u0001([\uE000-\uE0FF])([^\u0002]*)\u0002/g, (_, i, w) => { const n = SIGNS[i.charCodeAt(0) - 0xE000][1]; return `<img class="sign" src="art/ui/${n}.webp" alt="${w}" title="${w}">${n === 'interrupt' ? ' When' : ''}`; });
+// ----- CardSmith's side -----
+const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u) : '';
+function markup(s) {
+  return esc(s).replace(/\[b\]/g, '<b>').replace(/\[\/b\]/g, '</b>').replace(/\[i\]/g, '<i>').replace(/\[\/i\]/g, '</i>').replace(/\[color:([#\w(), .%]+)\]/g, '<span style="color:$1;font-weight:bold">').replace(/\[\/color\]/g, '</span>').replace(/\[icon:(https:\/\/[^\]\s]+)\]/g, '<img src="$1" alt="">').replace(/\[icon:[^\]]*\]/g, '').replace(/\n/g, '<br>');
+}
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const kindOf = e => (e.fabled ? 'Fabled ' : e.basic ? 'Basic ' : '') + (e.supertype === 'token' ? 'Token ' + cap(e.token_type || '') : cap(e.supertype)) + (e.subtype ? ' - ' + e.subtype : '');
+const NOVALUE = /^(Moment|Condition|Income)$/;
+const STAT = { Pws: '#b91c1c', PRWS: '#b91c1c', Atk: '#b91c1c', Amr: '#1d4ed8', Dur: '#7e22ce' };
+const pips = (l, q) => (l || []).length ? `<div class="cost">${l.map((u, i) => `<span><img src="${safeUrl(u)}" alt="">${q && q[i] ? '<i>?</i>' : ''}</span>`).join('')}</div>` : '';
+function sourceHtml(e) {
+  const bonus = e.supertype === 'Income' ? (e.bonus_mode === 'ability' ? (e.bonus_ability ? `<div class="say">Bonus: ${markup(e.bonus_ability)}</div>` : '') : pips(e.bonus_cost_icons)) : '';
+  return `${NOVALUE.test(e.supertype) ? '' : `<div class="val">${esc(e.influence || 'X')}</div>`}<div class="body"><span class="name">${esc(e.name || 'Untitled')}</span><span class="kind">${esc(kindOf(e))}</span>${pips(e.cost_icons, e.cost_question)}${e.ability ? `<div class="say">${markup(e.ability)}</div>` : ''}${bonus}${e.flavor_text ? `<div class="flavor">${esc(e.flavor_text)}</div>` : ''}${(e.stats || []).length ? `<div class="chips">${e.stats.map(s => `<span class="chip" style="color:${STAT[s.name] || '#525252'}">${esc(/PRWS|Atk/.test(s.name) ? 'Pws' : s.name)} ${esc(s.value)}</span>`).join('')}</div>` : ''}</div>`;
 }
 
-/** The rules on a card (Look.Rules): keywords in bold, room between abilities, and a word that has an icon in CardSmith is that icon. */
+// ----- the game's side -----
+const SIGNS = { Scrape: 'scrape', Deface: 'deface', Illuminate: 'illuminate', Coins: 'coin', Calligraphy: 'calligraphy', Duration: 'deal', 'Each refill': 'deal', Invoke: 'cs_exhaust', Inscribed: 'impact', 'Upon Erasure': 'aftershock', Contrail: 'ready', Redact: 'redact', Clear: 'clear', Sketch: 'sketch', Vision: 'vision' };
+/** A card's text: the keywords bold, on a line each. */
 function rulesHtml(s) {
-  const keys = records('Words').map(r => val(r, 'Word')).filter(w => w && !/^(Coins?|Ink)$/.test(w)).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  const re = new RegExp("\\bThe [A-Z][\\w’'-]*(?: (?:(?:of|the|and|in|from|beneath|behind) )*[A-Z][\\w’'-]*)*|\\b(" + (keys || '\u0000') + ')\\b', 'g');
-  const t = String(s).replace(/\b(Fee|Commission) (\d+)\b(?! Coin)/g, '$1 $2 Coins').replace(re, (m, k) => k ? '\u0003' + m + '\u0004' : m).replace(/\u0004:/g, ':\u0004');
-  return signed(t).replace(/\u0003/g, '<b class="key">').replace(/\u0004/g, '</b>').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
+  const keys = wordList().map(w => w[0]).filter(Boolean).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const t = keys ? String(s).replace(new RegExp('\\b(' + keys + ')\\b', 'g'), '\u0003$1\u0004') : String(s);
+  return esc(t).replace(/\u0003/g, '<b>').replace(/\u0004/g, '</b>').split(/\n+/).map(x => `<div class="ab">${x}</div>`).join('');
 }
-/** A keyword for the list of meanings: its sign, if it has one, and the word. */
-const GIVEN = { Varnished: 'st_plated', Permanent: 'st_deathless', Rooted: 'st_rooted', Hallowed: 'st_praying', Counter: 'st_counter', Spin: 'st_spin', Hush: 'st_hush', Uncounted: 'st_uncounted', Locked: 'st_locked' };
-function keyHtml(w) { const icon = GIVEN[w] ? GIVEN[w] : /^(Fee|Commission)$/.test(w) ? 'coin' : (SIGNS.find(([re]) => new RegExp(re.source).test(w)) || [])[1]; return (icon ? `<img class="sign" src="art/ui/${icon}.webp" alt=""> ` : '') + esc(w); }
-
-// ----- the card's text as the player reads it (CardDef.Says) -----
-const REWORDS = [
-  [/\bInk gain (\d+)\b/g, 'Gain $1 Ink'], [/\bblot with (\d+) or less value\b/g, 'blot at −$1 or closer to 0'], [/\bblot with (\d+) or more value\b/g, 'blot at −$1 or lower'],
-  [/\bhighest-(?:value|strength) blot\b/g, 'blot furthest below 0'], [/\blowest-(?:value|strength) blot\b/g, 'blot closest to 0'],
-  [/\bSet a blot's value to (\d+)/g, 'Bring a blot to −$1'], [/\bFading equal to its base value\b/g, 'Fading equal to how far below 0 it began'],
-  [/\billuminate this by its remaining strength\b/g, 'illuminate this by as much as it was below 0'],
-];
-function says(text, vision) {
-  let t = REWORDS.reduce((s, [a, b]) => s.replace(a, b), String(text));
-  if (vision) t = t.replace(/\b(Inscribed|Invoke): *([\s\S])/g, (_, a, b) => b.toUpperCase()).replace(/([Ii])lluminate this\b/g, '$1lluminate an inscription');
-  return t;
-}
-
-// ----- pictures: number N is a cell of a packed sheet, large for the preview and small for lists -----
+function signOf(w) { return SIGNS[w] ? `<img class="sign" src="art/signs/${SIGNS[w]}.webp" alt=""> ` : ''; }
+// pictures: number N is a cell of a packed sheet, large for the preview and small for choosing
 function bigPic(n) { const s = Math.floor((n - 1) / 25) + 1, k = (n - 1) % 25; return `background-image:url(art/sheets/s${String(s).padStart(3, '0')}.webp);background-size:500% 500%;background-position:${k % 5 * 25}% ${Math.floor(k / 5) * 25}%`; }
 function smallPic(n) { const s = Math.floor((n - 1) / 25) - 1, k = (n - 1) % 25, p = s % 20, x = p % 5 * 5 + k % 5, y = Math.floor(p / 5) * 5 + Math.floor(k / 5); return `background-image:url(art/thumbs/t${Math.floor(s / 20)}.webp);background-size:2500% 2000%;background-position:${x / 24 * 100}% ${y / 19 * 100}%`; }
-function ownPic(key) { return `background-image:url(&quot;art/special/${encodeURIComponent(String(key).replace(/[’']/g, '').replace(/ /g, '_'))}.webp&quot;);background-size:cover;background-position:50% 34%`; }
-/** The style that shows a card's picture; '' if it has none. pic: a number, 'own' or ''. */
-function picStyle(id, pic, small) { return +pic >= 26 && +pic <= 2850 ? (small ? smallPic : bigPic)(+pic) : pic === 'own' ? ownPic(id) : ''; }
-
-// ----- the line round a card: its own dark colour, the same as in the game (Look.Edge); the plain tablet's is black -----
-const EDGES = ['6e1423', '14406b', '1d5230', '4b2270', '0f5a5e', '7a2452', '2c2f7d', '4a5a1a', '7d2f14', '35506b', '5a1f3f', '0f4a3c'];
-function edgeOf(id) { if (id === 'D-0001' || id === 'D-0191') return '#15100e'; let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return '#' + EDGES[h % EDGES.length]; }
-
-/** What lies on a card: each icon beside its number, along the foot, over a deep shadow. */
-function footHtml(l) { return l.length ? `<div class="shade"></div><div class="foot${l.length > 1 ? ' many' : ''}">${l.map(([i, n]) => `<span><img class="${i}" src="art/ui/${i}.webp" alt="${i}">${esc(n)}</span>`).join('')}</div>` : ''; }
-
-/** c = { id, name, value, ink, pic, vision, square } */
+const DOES = [[/[Gg]ain (\d+) Coins?/, 'coin'], [/[Ss]crape [\w ]+? by (\d+)/, 'scrape'], [/[Ii]lluminate [\w ]+? by (\d+)/, 'illuminate'], [/(\d+) Calligraphy/, 'calligraphy'], [/[Rr]edact/, 'redact'], [/\b[Cc]lear\b/, 'clear'], [/\b[Ss]ketch\b/, 'sketch']];
+/** The white signs along a card's foot. */
+function signsOf(c) {
+  const t = c.text || '', l = []; if (c.vision) { DOES.forEach(([re, i]) => { const m = re.exec(t); if (m) l.push([m.index, i, m[1] || '']); }); return l.sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => [x[1], x[2]]); }
+  if (/\bInscribed\b/.test(t)) l.push(['impact', '']); if (/\bUpon Erasure\b/.test(t)) l.push(['aftershock', '']); if (/\bEach refill\b/i.test(t)) l.push(['deal', '']); if (/\bContrail\b/.test(t)) l.push(['ready', '']); const fee = /\bFee (\d+)/.exec(t); if (fee) l.push(['coin', fee[1]]); else if (/\bInvoke\b/.test(t) || +c.edge) l.push(['cs_exhaust', '']); if (+c.calligraphy) l.push(['calligraphy', c.calligraphy]); return l;
+}
+/** c = { name, value, text, vision, foe, pic (css), signs, duration } */
 function cardEl(c) {
-  const el = document.createElement('div'), sq = !!c.square, W = sq ? 180 : 200, st = picStyle(c.id, c.pic);
-  el.className = 'ecard' + (sq ? ' square' : '');
-  // (on the page the picture is cut to a square: the middle, a little above centre)
-  const inner = sq && +c.pic ? `<div class="pic" style="position:absolute;left:0;width:100%;height:150%;top:-17%;${st}"></div>` : `<div class="pic" style="position:absolute;inset:0;${st}"></div>`;
-  let h = `<div class="face">${st ? inner : ''}</div><div class="edge" style="border-color:${edgeOf(c.id)}${c.id === 'D-0001' || c.id === 'D-0191' ? '' : ';border-width:9px'}"></div>${st ? '' : `<div class="words">${esc(c.name || '(no name)')}</div>`}`;
-  const cost = (x, y, s) => `<div class="num" style="left:${x}px;top:${y}px;font-size:${s}px">${esc(c.ink)}<img src="art/ui/ink.webp" alt="Ink"></div>`;
-  if (c.vision) { const w = sq ? 110 : 130, bh = w * 256 / 379; h += `<img class="badge v" src="art/ui/badge_vision.webp" alt="">` + cost(-9 + w * .5, -12 + bh * .30, 32); }
-  else {
-    const w = sq ? 92 : 112, bh = w * 256 / 195, n = String(c.value).replace('-', '−');
-    h += `<img class="badge" src="art/ui/badge_inscription.webp" alt=""><div class="num" style="left:${-10 + w * .503}px;top:${-13 + bh * .352}px;font-size:${w * (n.length === 1 ? .52 : n.length === 2 ? .42 : .31)}px">${esc(n)}</div>` + cost(-10 + w * .5, -13 + bh * .645, w * .25);
-  }
-  if (/(^|\n)(\w[^\n:]*: )?Invoke\b/.test(c.text || '') || +c.prowess) h += '<div class="tok" style="top:14px"><img src="art/ui/exhaust.webp" alt="It can be Invoked"></div>';
-  h += footHtml([+c.prowess ? ['prowess', c.prowess] : 0, +c.armor ? ['calligraphy', c.armor] : 0, +c.lasts ? ['duration', c.lasts] : 0].filter(Boolean));
-  el.innerHTML = h; return el;
-}
-function obsEl(o) {
-  const el = document.createElement('div'); el.className = 'ecard square obs'; const n = Math.abs(+o.strength || 0);
-  el.innerHTML = `<div class="face"><div class="pic" style="position:absolute;inset:0;${ownPic(o.name)}"></div></div><div class="edge"></div><div class="blot"><b>−${n}</b></div>`;
+  const el = document.createElement('div'), s = c.signs || signsOf(c); el.className = 'ecard' + (c.foe ? ' foe' : '');
+  el.innerHTML = `${c.pic ? `<div class="pic" style="${c.pic}"></div>` : `<div class="words">${esc(c.name || '')}</div>`}${s.length ? `<div class="shade"></div><div class="foot${s.length > 3 ? ' many' : ''}">${s.map(([i, n]) => `<span><img src="art/signs/${esc(i)}.webp" alt="" onerror="this.remove()">${esc(n)}</span>`).join('')}</div>` : ''}<div class="rim"></div>${c.vision || c.value == null ? '' : `<div class="n">${esc(c.value === '' ? 0 : c.value)}</div>`}${+c.duration ? `<div class="mark"><img src="art/signs/deal.webp" alt="">${esc(c.duration)}</div>` : ''}`;
   return el;
 }
-
-/** Draw an element of a known size at another size. */
-function scaled(el, w, h, zoom) { const box = document.createElement('div'); box.style.cssText = `width:${w * zoom}px;height:${h * zoom}px;flex:none`; el.style.transform = `scale(${zoom})`; box.appendChild(el); return box; }
-
-/** The pop-up, laid out as in the game (Tip.cs). t = { name, under, value, ink, armor, text, words: [[word, meaning]] } */
+function scaled(el, zoom) { const box = document.createElement('div'); box.style.cssText = `width:${200 * zoom}px;height:${300 * zoom}px;margin:0 auto`; el.style.transform = `scale(${zoom})`; box.appendChild(el); return box; }
 function tipEl(t) {
-  const el = document.createElement('div'); el.className = 'tips'; const small = [+t.armor ? `<div class="w">${signed('Calligraphy')} ${esc(t.armor)}</div>` : '', ...(t.words || []).slice(0, 7).map(([w, m]) => `<div class="w"><b>${keyHtml(w)}</b>${signed(m)}</div>`)].join('');
-  el.innerHTML = `<div class="tip"><div class="top">${t.value != null ? `<div class="rev">${esc(String(t.value).replace('-', '−'))}</div>` : ''}<div><h3>${esc(t.name || '(no name)')}</h3><div class="hand-of">${esc(t.under || '')}</div></div></div><div class="say">${rulesHtml(t.text || 'No effect.')}</div>${t.ink != null ? `<div class="cost">${esc(t.ink)}<img src="art/ui/ink.webp" alt="Ink"></div>` : ''}</div>` + (small ? `<div class="tip small">${small}</div>` : '');
-  return el;
-}
-function tileEl(t) { const el = document.createElement('div'); el.className = 'tile'; el.innerHTML = `${t.big != null ? `<div class="big">${esc(t.big)}</div>` : ''}<h3>${esc(t.name || '(no name)')}</h3><div class="kind">${esc(t.kind || '')}</div><div>${signed(t.text || '')}</div>`; return el; }
-
-// ----- a page's spaces, read the way the game reads them (Importer.Encounter) -----
-const CELLS = [1, 2, 3, 4, 5].flatMap(r => ['A', 'B', 'C', 'D', 'E'].map(c => c + r));
-function readSpaces(text) {
-  const out = {}, bad = [];
-  String(text).split(/;|(?<=[\d.])\s*,\s*(?=[A-Z][a-z])/).map(x => x.trim()).filter(Boolean).forEach(part => {
-    let cells = part.match(/\b[A-E][1-5]\b/g) || []; if (!cells.length) cells = /^corner/i.test(part) ? ['A1', 'E1', 'A5', 'E5'] : ['B2', 'C2', 'D2', 'B3', 'C3', 'D3', 'B4', 'C4', 'D4'];
-    const what = part.replace(/\b[A-E][1-5]\b|2×2/g, ''), gain = /\+(\d+) Ink/.exec(what), mult = /×([\d.]+)/.exec(what), flat = /([+−-])(\d+)/.exec(what);
-    cells.forEach(c => { const o = out[c] = out[c] || {}; if (what.includes('sealed')) o.sealed = true; else if (what.includes('strike')) o.strike = true; else if (what.includes('marked')) o.marked = true; else if (what.includes('discovery')) o.discovery = true; else if (gain) o.gain = gain[1]; else if (mult) o.mult = mult[1]; else if (flat) o.flat = (flat[1] === '+' ? '+' : '−') + flat[2]; else bad.push(part); });
-  });
-  return { out, bad: [...new Set(bad)] };
-}
-function readObs(text) { const out = {}; String(text).split(';').map(x => x.trim()).filter(Boolean).forEach(p => { const m = /^([A-E][1-5]) (.+)$/.exec(p); if (m) out[m[1]] = m[2]; }); return out; }
-
-function bookEl(p) {
-  const el = document.createElement('div'); el.className = 'book'; const slug = p.name.toLowerCase().replace(/ /g, '_'), target = +p.target || 1, low = Math.min(0, p.low || 0, ...p.thresholds), at = v => Math.max(0, Math.min(100, (v - low) / (target - low) * 100));
-  el.innerHTML = `<div class="nth">${p.stages.length ? 'Page ' + p.stages.map(esc).join(' or ') + ' of the run' : 'Not in the run'}</div><h3>${esc(p.name)}</h3><img class="wing" src="art/ui/rule_wing.webp" alt=""><div class="rule">${signed(p.rule)}</div>
-    <div class="goal"><img src="art/ui/laurel_l.webp" alt=""><span><b>${String(p.low || 0).replace('-', '−')}</b>/${esc(p.target)}</span><img src="art/ui/laurel_r.webp" alt=""></div><div class="bar"></div><div class="ticks">${p.thresholds.map(t => `<span style="left:${at(t)}%"><em>${String(t).replace('-', '−')}</em></span>`).join('')}</div>
-    <img class="plate" src="art/pages/${encodeURIComponent(slug)}.webp" alt="" onerror="this.remove()">`;
-  return el;
-}
-function gridEl(spaces, obs, strength, ink) {
-  const el = document.createElement('div'); el.className = 'grid4'; if (ink != null) el.innerHTML = `<div class="pool"><img src="art/ui/ink.webp" alt="Ink">${esc(ink)}</div>`;
-  CELLS.forEach(c => {
-    const s = spaces[c] || {}, d = document.createElement('div'); d.className = 'c' + (s.sealed ? ' sealed' : ''); d.title = c;
-    d.innerHTML = `<div>${[s.mult === '2' ? '<img class="sign" src="art/ui/times2.webp" alt="×2">' : s.mult ? '×' + esc(s.mult) : '', s.strike ? '<img class="sign" src="art/ui/strike.webp" alt="Strike">' : '', s.gain ? `<span class="gain">${'<img src="art/ui/ink.webp" alt="Ink">'.repeat(Math.min(3, +s.gain || 1))}</span>` : '', s.flat ? `<small>${esc(s.flat.slice(1))} ${s.flat[0] === '+' ? 'dearer' : 'cheaper'}</small>` : '', s.discovery ? '<small>discovery</small>' : '', s.marked ? '<small>marked</small>' : '', s.sealed ? '<small>sealed</small>' : ''].join('')}</div>`;
-    if (obs[c]) { const o = document.createElement('div'); o.className = 'o'; o.appendChild(obsEl({ name: obs[c], strength: strength(obs[c]) })); d.appendChild(o); }
-    el.appendChild(d);
-  });
-  return el;
+  const el = document.createElement('div'), used = wordList().filter(([w]) => w && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t.text || '')).slice(0, 8); el.className = 'tip';
+  el.innerHTML = `<h5>${esc(t.name || '(no name)')}</h5><div class="under">${esc(t.under || '')}</div>${rulesHtml(t.text || 'No effect.')}${used.map(([w, m]) => `<div class="w"><b>${signOf(w)}${esc(w)}</b>${esc(m)}</div>`).join('')}`; return el;
 }

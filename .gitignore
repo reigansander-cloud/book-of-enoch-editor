@@ -4,3 +4,5 @@ last_pull.txt
 *.xlsx
 # PRIVATE: the source cards (names and texts of other games). Never commit it.
 inspiration.js
+# PRIVATE: the cards being rewritten. Never commit it.
+private_cards.js

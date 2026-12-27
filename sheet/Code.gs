@@ -11,9 +11,10 @@
  * GET  ?key=K&rev=1              only rev
  * POST {key, fill:[page…]}       builds the coloured pages of a new sheet; a page that already has rows is left alone
  * POST {key, columns:[{tab, rename:{old: new}, add:[header…], key:header, set:{header:{row's key: text}}}]}   whole columns at once
+ * POST {key, shelve:[page…]}     sets old pages aside: renamed “Old - …” and hidden, nothing in them is changed. Right-click a tab to show one again
  * POST {key, edits:[{tab, row, match:{column, value}, values:{header: text}}]}   row 0 adds a row
  */
-var PAGES = ['Cards', 'Other cards', 'Blots', 'Pages', 'Discoveries', 'Special pages', 'Doctrines', 'Words', 'Characters', 'Settings', 'Flagged'];
+var PAGES = ['Cards', 'Enemies', 'Omens', 'Characters', 'Words', 'Settings'];
 
 function key_() { var p = PropertiesService.getScriptProperties(), k = p.getProperty('EDITOR_KEY'); if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 16); p.setProperty('EDITOR_KEY', k); } return k; }
 function rev_(up) { var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('REV')) || 1; if (up) p.setProperty('REV', String(++n)); return n; }
@@ -25,7 +26,7 @@ function onOpen() {
 /** Changing a row by hand marks it Update. Idea and Delete rows keep their status. */
 function onEdit(e) {
   var sh = e.range.getSheet(); if (PAGES.indexOf(sh.getName()) < 0) return; rev_(true); var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0], c = head.indexOf('Status') + 1; if (!c || e.range.getColumn() === c && e.range.getNumColumns() === 1) return;
-  for (var r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) { var s = sh.getRange(r, c), v = String(s.getValue()); if (v !== 'Idea' && v !== 'Delete') s.setValue('Update'); }
+  for (var r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) { var s = sh.getRange(r, c), v = String(s.getValue()); if (v !== 'Idea' && v !== 'Delete' && v !== 'Left out') s.setValue('Update'); }
 }
 function showLink() {
   var url = ''; try { url = ScriptApp.getService().getUrl() || ''; } catch (x) { }
@@ -44,8 +45,9 @@ function doGet(e) {
 function doPost(e) {
   var body; try { body = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'Could not read what the editor sent.' }); } if (String(body.key || '') !== key_()) return out_({ ok: false, error: 'That key is wrong.' });
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (body.fill) { var said = body.fill.map(function (p, i) { return fill_(ss, p, i); }); rev_(true); return out_({ ok: true, said: said }); } if (body.columns) { var did = body.columns.map(function (d) { return columns_(ss, d); }); rev_(true); return out_({ ok: true, said: did }); } var res = (body.edits || []).map(function (d) { try { return apply_(ss, d); } catch (x) { return { ok: false, tab: d.tab, ref: d.ref, error: String(x.message || x) }; } }); SpreadsheetApp.flush(); return out_({ ok: true, results: res, rev: rev_(true) }); } finally { lock.releaseLock(); }
+  try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (body.shelve) { var put = body.shelve.map(function (n) { return shelve_(ss, n); }); rev_(true); return out_({ ok: true, said: put }); } if (body.fill) { var said = body.fill.map(function (p, i) { return fill_(ss, p, i); }); rev_(true); return out_({ ok: true, said: said }); } if (body.columns) { var did = body.columns.map(function (d) { return columns_(ss, d); }); rev_(true); return out_({ ok: true, said: did }); } var res = (body.edits || []).map(function (d) { try { return apply_(ss, d); } catch (x) { return { ok: false, tab: d.tab, ref: d.ref, error: String(x.message || x) }; } }); SpreadsheetApp.flush(); return out_({ ok: true, results: res, rev: rev_(true) }); } finally { lock.releaseLock(); }
 }
+function shelve_(ss, n) { var sh = ss.getSheetByName(n), to = 'Old - ' + n; if (!sh) return n + ': not there'; if (sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].indexOf('From') >= 0) return n + ': this is a new page, left alone'; if (ss.getSheetByName(to)) return n + ': already set aside'; sh.setName(to); if (ss.getSheets().filter(function (s) { return !s.isSheetHidden(); }).length > 1) sh.hideSheet(); return n + ': set aside'; }
 function fill_(ss, p, i) {
   if (PAGES.indexOf(p.name) < 0) return p.name + ': not one of this sheet’s pages'; var sh = ss.getSheetByName(p.name), blank = ss.getSheets()[0]; if (!sh) { if (i === 0 && blank.getLastRow() === 0) { sh = blank; sh.setName(p.name); } else sh = ss.insertSheet(p.name, i); } if (sh.getLastRow() > 1) return p.name + ': already has rows, left alone';
   var n = p.headers.length, all = [p.headers].concat(p.rows), rg = sh.getRange(1, 1, all.length, n); rg.setNumberFormat('@').setValues(all); sh.setTabColor(p.color); sh.setFrozenRows(1); sh.setFrozenColumns(2);
@@ -70,9 +72,10 @@ function columns_(ss, d) {
 function apply_(ss, d) {
   if (PAGES.indexOf(d.tab) < 0) throw new Error('The editor can’t change that page.'); var sh = ss.getSheetByName(d.tab); if (!sh) throw new Error('There is no ' + d.tab + ' page.');
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0], col = {}; head.forEach(function (h, i) { if (h && !(h in col)) col[h] = i + 1; }); var row = Number(d.row) || 0, m = d.match;
+  if (!row && d.values && d.values.ID && col.ID && sh.getLastRow() > 1) { var ids = sh.getRange(1, col.ID, sh.getLastRow(), 1).getDisplayValues(); for (var k = 1; k < ids.length; k++) if (ids[k][0] === String(d.values.ID)) { row = k + 1; break; } }
   if (row && m && col[m.column]) { var want = String(m.value).trim(); if (String(sh.getRange(row, col[m.column]).getDisplayValue()).trim() !== want) { var all = sh.getRange(1, col[m.column], sh.getLastRow(), 1).getDisplayValues(); row = 0; for (var i = 1; i < all.length; i++) if (String(all[i][0]).trim() === want) { row = i + 1; break; } if (!row) throw new Error('Couldn’t find "' + want + '" on ' + d.tab + ' any more. Reload and try again.'); } }
   var fresh = !row; if (fresh) { row = sh.getLastRow() + 1; if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50); if (row > 3) sh.getRange(row - 2, 1, 1, head.length).copyTo(sh.getRange(row, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); }
   var vals = d.values || {}; Object.keys(vals).forEach(function (h) { if (!col[h]) return; var v = vals[h] == null ? '' : String(vals[h]), c = sh.getRange(row, col[h]); if (/^-?\d{1,9}$/.test(v)) c.setValue(Number(v)); else { c.setNumberFormat('@'); c.setValue(v); } });
-  if (col.Status && !('Status' in vals)) { var s = sh.getRange(row, col.Status), cur = String(s.getValue()); if (fresh || cur !== 'Idea' && cur !== 'Delete') s.setValue('Update'); }
+  if (col.Status && !('Status' in vals)) { var s = sh.getRange(row, col.Status), cur = String(s.getValue()); if (fresh || cur !== 'Idea' && cur !== 'Delete' && cur !== 'Left out') s.setValue('Update'); }
   return { ok: true, tab: d.tab, ref: d.ref, row: row, cells: sh.getRange(row, 1, 1, head.length).getDisplayValues()[0] };
 }
