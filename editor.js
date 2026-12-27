@@ -28,9 +28,11 @@ async function kept(name) { try { const r = await (await caches.open(BOX)).match
 
 // ----- talking to the sheet ------------------------------------------------------------------------------------------------------
 let _leaving = false, _timer = null; const later = (ms = 1200) => { clearTimeout(_timer); _timer = setTimeout(save, ms); };
+// the sheet takes a text that begins with = for a formula: an unseen mark goes before it on the way there, and off again on the way back
+const MARK = '\u200B', guard = (k, v) => typeof v === 'string' && v[0] === '=' ? MARK + v : v, bare = (k, v) => typeof v === 'string' && v[0] === MARK ? v.slice(1) : v;
 async function api(body, q = '') {
-  const r = body ? await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.key, ...body }), keepalive: _leaving }) : await fetch(S.url + '?key=' + encodeURIComponent(S.key) + q, { cache: 'no-store' });
-  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'The sheet refused.'); return j;
+  const r = body ? await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.key, ...body }, guard), keepalive: _leaving }) : await fetch(S.url + '?key=' + encodeURIComponent(S.key) + q, { cache: 'no-store' });
+  const j = JSON.parse(await r.text(), bare); if (!j.ok) throw new Error(j.error || 'The sheet refused.'); return j;
 }
 function rows(t) { S.headers = t.headers; S.rows = new Map(t.rows.map(r => { const v = {}; t.headers.forEach((h, i) => { if (h) v[h] = r.cells[i] ?? ''; }); return [v.ID, { row: r.row, v }]; }).filter(x => x[0])); stale(); }
 const table = () => ({ headers: S.headers, rows: [...S.rows.values()].map(r => ({ row: r.row, cells: S.headers.map(h => r.v[h] ?? '') })) });
