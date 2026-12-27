@@ -8,6 +8,7 @@ One card at a time. Left: the card it is inspired by, with its words underneath.
 
 - **Check mark:** confirm (Ctrl+Enter). **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
 - **Arrow into a box:** puts the inspiration's text in your text box, and its number if you have none yet.
+- **Notes:** opens a popup with tabs to write anything in. They are kept on the sheet’s `Words` page; a deleted note is only marked `Delete` there.
 - **Top bar:** back, forward (only on a finished card), progress, a new card just before this one, settings.
 - The inspiration comes from a private file chosen once (Settings), and stays in that browser.
 

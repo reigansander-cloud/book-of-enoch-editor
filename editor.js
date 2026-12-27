@@ -38,7 +38,7 @@ async function reload() {
   if (!S.url) { conn('bad', 'Not linked'); return; } conn('busy', 'Loading');
   try {
     const j = await api(), t = j.tabs.Cards; if (!t || !t.headers.includes('Place')) throw new Error('The sheet has not been set up for this editor yet.');
-    const was = S.at, first = was === front(); rows(t); S.rev = j.rev; keep('queue-v1', table()); conn('ok', 'Saved'); if (!S.touched || !was) show(first || !was ? front() : was); else hud();
+    const was = S.at, first = was === front(); rows(t); notesFrom(j.tabs.Words); S.rev = j.rev; keep('queue-v1', table()); conn('ok', 'Saved'); if (!S.touched || !was) show(first || !was ? front() : was); else hud();
   } catch (e) { conn('bad', 'Can’t reach the sheet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. What you write is kept here until it can.' : e.message, true); }
 }
 /** What has to go to the sheet. A new card nobody wrote in stays here. */
@@ -51,13 +51,13 @@ async function save() {
       if (!res.ok) { bad = res.error; continue; } const v = {}; S.headers.forEach((h, i) => { if (h) v[h] = res.cells[i] ?? ''; }); S.rows.set(res.ref, { row: res.row, v });
       const d = S.drafts[res.ref], sent = edits.find(e => e.ref === res.ref).values; for (const h in d) if (h in sent && String(d[h]) === String(sent[h])) delete d[h]; if (!Object.keys(d).length) delete S.drafts[res.ref];
     }
-    if (j.rev) S.rev = j.rev; stale(); keepDrafts(); keep('queue-v1', table()); if (bad) throw new Error(bad); conn('ok', 'Saved');
+    if (j.rev) S.rev = Math.max(S.rev || 0, j.rev); stale(); keepDrafts(); keep('queue-v1', table()); if (bad) throw new Error(bad); conn('ok', 'Saved');
   } catch (e) { bad = e; conn('bad', 'Not saved yet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. What you wrote is kept here, and saved when it can be.' : e.message, true); later(15000); }
   finally { S.saving = false; hud(); if (!bad && dirty().length) later(); }
 }
 let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
-  const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && dirty().length ? 'Writing' : _conn[1];
+  const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
   $('#count').innerHTML = `${n.toLocaleString('en-GB')} <small>of ${l.length.toLocaleString('en-GB')}</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
   const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
 }
@@ -88,7 +88,7 @@ function right() {
   const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') v.hidden = i.value !== 'Inscription'; }; x.append(el('span', '', name), i); return x; };
   b.append(pick('Kind', Q.kinds.map(k => [k, KINDNAME[k] || k]), 'Kind'), pick('Hand', [['', 'Choose'], ...HANDS.map(h => [h[0], h[0]])], 'Hand'));
   const hs = b.querySelectorAll('select')[1], tint = () => { const h = HANDS.find(h => h[0] === hs.value); hs.style.background = h?.[1] || ''; hs.style.borderColor = h?.[1] || ''; hs.style.color = h?.[2] || ''; }; for (const h of HANDS) { const o = [...hs.options].find(o => o.value === h[0]); o.style.background = h[1]; o.style.color = h[2]; } hs.options[0].style.color = '#f1f1f4'; hs.addEventListener('change', tint); tint();
-  const src = FROM?.cards[id], t = el('button', 'take'); t.type = 'button'; t.title = 'Fill in with the inspiration’s text'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.take); t.disabled = !src?.text; t.onclick = () => take(id); b.append(t);
+  const src = FROM?.cards[id], t = el('button', 'take'); t.type = 'button'; t.title = 'Fill in with the inspiration’s text'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.take); t.disabled = !src?.text; t.onclick = () => take(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
   const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 3; w.append(a, b, x, y);
   const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts);
 }
@@ -113,17 +113,41 @@ function addNew() {
   S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Inscription', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
 }
 
+// ----- notes: tabs to write anything in. They are rows of the sheet's Words page (ID, Name, Text, Place, Status) -----------------------------
+const N = { rows: new Map(), drafts: {}, at: null, saving: false, scroll: {}, timer: null }, NSTORE = 'enoch-notes-v1', NICON = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+const note = id => ({ ...N.rows.get(id)?.v, ...N.drafts[id] }), noteIds = () => [...new Set([...N.rows.keys(), ...Object.keys(N.drafts)])].filter(id => note(id).Status !== 'Delete').sort((a, b) => parseFloat(note(a).Place) - parseFloat(note(b).Place));
+const notesDirty = () => Object.keys(N.drafts), keepNotes = () => { try { localStorage.setItem(NSTORE, JSON.stringify({ drafts: N.drafts, at: N.at })); } catch (e) { /* the sheet still gets them */ } };
+function notesFrom(t) { if (!t || !t.headers.includes('Text') || !t.headers.includes('Place')) return; N.rows = new Map(t.rows.map(r => { const v = {}; t.headers.forEach((h, i) => { if (h) v[h] = r.cells[i] ?? ''; }); return [v.ID, { row: r.row, v }]; }).filter(x => x[0])); keep('notes-v1', t); if ($('#notes').open && !notesDirty().length) drawNote(false); }
+function setNote(v) { Object.assign(N.drafts[N.at] ||= N.rows.has(N.at) ? {} : { ID: N.at, Name: '', Text: '', Status: 'Update' }, v); keepNotes(); hud(); notesLater(); }
+function notesLater(ms = 1200) { clearTimeout(N.timer); N.timer = setTimeout(saveNotes, ms); }
+async function saveNotes() {
+  const ids = notesDirty(); if (!ids.length || N.saving || !S.url) return hud(); N.saving = true; let bad = null; const edits = ids.map(id => ({ tab: 'Words', ref: id, row: N.rows.get(id)?.row || 0, match: { column: 'ID', value: id }, values: { Status: 'Update', ...N.drafts[id], ID: id } }));
+  try {
+    const j = await api({ edits }); for (const r of j.results) { if (!r.ok) { bad = new Error(r.error); continue; } const sent = edits.find(e => e.ref === r.ref).values, d = N.drafts[r.ref]; N.rows.set(r.ref, { row: r.row, v: { ...N.rows.get(r.ref)?.v, ...sent } }); for (const h in d) if (String(d[h]) === String(sent[h])) delete d[h]; if (!Object.keys(d).length) delete N.drafts[r.ref]; }
+    if (j.rev) S.rev = Math.max(S.rev || 0, j.rev); keepNotes(); if (bad) throw bad; if (_conn[0] === 'bad') conn('ok', 'Saved');
+  } catch (e) { bad = e; conn('bad', 'Not saved yet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. Your notes are kept here, and saved when it can be.' : e.message, true); notesLater(15000); } finally { N.saving = false; hud(); if (!bad && notesDirty().length) notesLater(); }
+}
+function addNote(name = '') { const l = noteIds(); N.at = 'N-' + Date.now().toString(36).toUpperCase(); setNote({ Name: name, Place: String(Math.max(0, ...l.map(x => parseFloat(note(x).Place) || 0)) + 1) }); }
+function drawTabs() { $('#ntabs').replaceChildren(...noteIds().map(id => { const b = el('button', id === N.at ? 'on' : '', note(id).Name || 'Unnamed'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === N.at); b.onclick = () => { N.scroll[N.at] = $('#ntext').scrollTop; N.at = id; keepNotes(); drawNote(); }; return b; })); $('#ntabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+function drawNote(focus = true) { if (!noteIds().includes(N.at)) N.at = noteIds()[0]; if (!N.at) addNote('Notes'); const c = note(N.at), t = $('#ntext'); drawTabs(); $('#nname').value = c.Name ?? ''; t.value = c.Text ?? ''; $('#ndel').className = 'btn'; $('#ndel').textContent = 'Delete'; if (focus) t.focus({ preventScroll: true }); t.scrollTop = N.scroll[N.at] || 0; }
+function openNotes() { $('#notes').showModal(); drawNote(); hud(); }
+function startNotes() {
+  try { const o = JSON.parse(localStorage.getItem(NSTORE) || '{}'); N.drafts = o.drafts || {}; N.at = o.at || null; } catch (e) { /* first visit */ } $('#nnew').innerHTML = SVG(ICON.plus); $('#nclose').innerHTML = SVG(NICON); for (const k of ['nnew', 'nclose']) $('#' + k).setAttribute('aria-label', $('#' + k).title);
+  $('#nname').oninput = () => { setNote({ Name: $('#nname').value }); drawTabs(); }; $('#ntext').oninput = () => setNote({ Text: $('#ntext').value }); $('#nnew').onclick = () => { N.scroll[N.at] = $('#ntext').scrollTop; addNote(); drawNote(false); $('#nname').focus(); }; $('#nclose').onclick = () => $('#notes').close(); $('#notes').addEventListener('close', () => { N.scroll[N.at] = $('#ntext').scrollTop; saveNotes(); });
+  $('#ndel').onclick = () => { const b = $('#ndel'); if (!b.classList.contains('sure')) { b.className = 'btn sure'; b.textContent = 'Really delete?'; return; } setNote({ Status: 'Delete' }); N.at = null; drawNote(); }; $('#ndel').onblur = () => { $('#ndel').className = 'btn'; $('#ndel').textContent = 'Delete'; };
+}
+
 // ----- settings, and starting -----------------------------------------------------------------------------------------------------------------
 function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = FROM ? `${Object.keys(FROM.cards).length.toLocaleString('en-GB')} inspiration cards are in this browser.` : ''; $('#setup').showModal(); }
 async function start() {
-  loadStore(); for (const [k, i] of [['back', 'back'], ['next', 'next'], ['new', 'plus'], ['gear', 'gear']]) { $('#' + k).innerHTML = SVG(ICON[i]); $('#' + k).setAttribute('aria-label', $('#' + k).title); }
+  loadStore(); startNotes(); for (const [k, i] of [['back', 'back'], ['next', 'next'], ['new', 'plus'], ['gear', 'gear']]) { $('#' + k).innerHTML = SVG(ICON[i]); $('#' + k).setAttribute('aria-label', $('#' + k).title); }
   $('#back').onclick = () => { const i = S.at ? spot(S.at) : order().length; if (i > 0) show(order()[i - 1].id); }; $('#next').onclick = () => { const n = order()[spot(S.at) + 1]; show(n ? n.id : front()); }; $('#new').onclick = addNew; $('#gear').onclick = openSetup; if (window.SHEET_LINK?.sheet) $('#toSheet').href = window.SHEET_LINK.sheet; else $('#toSheet').hidden = true;
   $('#setPrivate').onchange = e => e.target.files[0] && pickFrom(e.target.files[0]); $('#setClose').onclick = () => $('#setup').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } keepDrafts(); await reload(); $('#setMsg').textContent = _conn[1]; };
-  document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || $('#setup').open) return; if (e.key === 'Enter') { e.preventDefault(); finish('Good'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
-  const [t, f] = await Promise.all([kept('queue-v1'), kept('inspiration-queue')]); takeFrom(f); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); if (t) show(front()); else hud();
-  await reload(); if (!S.at) show(front()); if (dirty().length) save();
+  document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || $('#setup').open) return; if ($('#notes').open) { if (e.key.toLowerCase() === 's') { e.preventDefault(); saveNotes(); } return; } if (e.key === 'Enter') { e.preventDefault(); finish('Good'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
+  const [t, f, nt] = await Promise.all([kept('queue-v1'), kept('inspiration-queue'), kept('notes-v1')]); notesFrom(nt); takeFrom(f); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); if (t) show(front()); else hud();
+  await reload(); if (!S.at) show(front()); if (dirty().length) save(); if (notesDirty().length) saveNotes();
   // stay in step with the sheet: a small question every 20 seconds, and everything again only when something in it has changed
-  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''), look = async () => { if (!S.url || S.saving || dirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
-  addEventListener('beforeunload', () => { if (dirty().length) { _leaving = true; save(); } });
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''), look = async () => { if (!S.url || S.saving || dirty().length || N.saving || notesDirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
+  addEventListener('beforeunload', () => { if (dirty().length || notesDirty().length) { _leaving = true; save(); saveNotes(); } });
 }
 document.addEventListener('DOMContentLoaded', start);
