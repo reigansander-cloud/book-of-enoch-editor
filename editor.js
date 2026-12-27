@@ -1,7 +1,7 @@
 // Book of Enoch: the card queue. One card at a time: what it is inspired by on the left, what you want it to do on the right.
 // What you write goes to the Google Sheet through the web app in sheet/Code.gs (link and key in sheet_link.js). A card gets its row there the first time you touch it.
 'use strict';
-const $ = s => document.querySelector(s), STORE = 'enoch-queue-v1', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Text', CLAR], KINDNAME = { Lasting: 'Lasting Vision' };
+const $ = s => document.querySelector(s), STORE = 'enoch-queue-v1', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], OLDKIND = { Inscription: 'Permanent', Lasting: 'Permanent', Vision: 'Instant' }; // names used before 27 December, still in some rows
 // the Hands while the cards are being written (the user's working names; the game's names come later): name, color, color of the words on it
 const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Mist', '#93d5f5', '#0c0c10'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10']];
 const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, after: {}, touched: false };
@@ -12,7 +12,7 @@ function el(t, c, text) { const e = document.createElement(t); if (c) e.classNam
 
 // ----- the cards: the queue as it begins, the sheet's rows on top, and what isn't saved yet on top of that ---------------------
 const BASE = new Map(Q.cards.map(([id, , k], i) => [id, { ID: id, Hand: '', Kind: Q.kinds[k], Place: String(i + 1), Status: '' }]));
-const card = id => { const c = { ...BASE.get(id), ...S.rows.get(id)?.v, ...S.drafts[id] }; if (!(parseFloat(c.Place) > 0)) c.Place = BASE.get(id)?.Place || '999999'; if (!HANDS.some(h => h[0] === c.Hand)) c.Hand = ''; return c; };
+const card = id => { const c = { ...BASE.get(id), ...S.rows.get(id)?.v, ...S.drafts[id] }; if (!(parseFloat(c.Place) > 0)) c.Place = BASE.get(id)?.Place || '999999'; if (!HANDS.some(h => h[0] === c.Hand)) c.Hand = ''; c.Kind = OLDKIND[c.Kind] || c.Kind; return c; };
 const done = c => c.Status === 'Good' || c.Status === 'Delete', isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
 let _order = null; const stale = () => { _order = null; };
 /** Every card, in the queue's order. */
@@ -84,9 +84,9 @@ function right() {
   const s = $('#mine'), id = S.at; s.scrollTop = 0; if (!id) { const d = el('div', 'none', 'That is every card. Well done!'); s.replaceChildren(d); return; }
   const c = card(id), w = el('div', 'write'), field = (h, name, tag = 'input', cls = '', ph = '') => { const l = el('label', 'fl'), i = el(tag, cls); l.append(el('span', '', name), i); i.value = c[h] ?? ''; i.placeholder = ph; i.dataset.h = h; i.autocomplete = 'off'; i.oninput = () => set(id, { [h]: i.value }); return l; };
   if (done(c)) w.append(el('div', 'state ' + c.Status, c.Status === 'Good' ? 'Confirmed. You can still change it.' : 'Marked delete. Confirm it or circle back to keep it.'));
-  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = c.Kind !== 'Inscription'; a.append(v, n);
-  const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') v.hidden = i.value !== 'Inscription'; }; x.append(el('span', '', name), i); return x; };
-  b.append(pick('Kind', Q.kinds.map(k => [k, KINDNAME[k] || k]), 'Kind'), pick('Hand', [['', 'Choose'], ...HANDS.map(h => [h[0], h[0]])], 'Hand'));
+  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = c.Kind !== 'Permanent'; const co = field('Cost', 'Cost', 'input', 'cost'); co.querySelector('input').inputMode = 'numeric'; a.append(v, co, n);
+  const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') v.hidden = i.value !== 'Permanent'; }; x.append(el('span', '', name), i); return x; };
+  b.append(pick('Kind', Q.kinds.map(k => [k, k]), 'Type'), pick('Hand', [['', 'Choose'], ...HANDS.map(h => [h[0], h[0]])], 'Hand'));
   const hs = b.querySelectorAll('select')[1], tint = () => { const h = HANDS.find(h => h[0] === hs.value); hs.style.background = h?.[1] || ''; hs.style.borderColor = h?.[1] || ''; hs.style.color = h?.[2] || ''; }; for (const h of HANDS) { const o = [...hs.options].find(o => o.value === h[0]); o.style.background = h[1]; o.style.color = h[2]; } hs.options[0].style.color = '#f1f1f4'; hs.addEventListener('change', tint); tint();
   const src = FROM?.cards[id], t = el('button', 'take'); t.type = 'button'; t.title = 'Fill in with the inspiration’s text'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.take); t.disabled = !src?.text; t.onclick = () => take(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
   const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 3; w.append(a, b, x, y);
@@ -94,7 +94,7 @@ function right() {
 }
 /** The inspiration's own words into your text, to edit from there. Its number too, if you have none yet. */
 function take(id) {
-  const src = FROM.cards[id], c = card(id), was = { Text: c.Text ?? '', Value: c.Value ?? '' }, num = (src.facts || []).find(f => /^(Power|Strength|Points)$/.test(f[0]))?.[1], v = { Text: src.text }; if (!was.Value.trim() && c.Kind === 'Inscription' && /^\d+$/.test(num || '')) v.Value = num;
+  const src = FROM.cards[id], c = card(id), was = { Text: c.Text ?? '', Value: c.Value ?? '' }, num = (src.facts || []).find(f => /^(Power|Strength|Points)$/.test(f[0]))?.[1], v = { Text: src.text }; if (!was.Value.trim() && c.Kind === 'Permanent' && /^\d+$/.test(num || '')) v.Value = num;
   set(id, v); right(); const t = $('#mine .text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); if (was.Text.trim() && was.Text !== src.text) toast('Your text was replaced.', false, () => { set(id, was); if (S.at === id) right(); });
 }
 
@@ -110,7 +110,7 @@ function finish(status) {
 }
 function addNew() {
   const id = S.at, l = order(), i = id ? spot(id) : l.length, c = id ? card(id) : null; if (id && isNew(id) && blank(c)) { $('#mine .name').focus(); return; } const lo = l[i - 1]?.at ?? 0, hi = id ? l[i].at : lo + 2, to = 'NEW-' + Date.now().toString(36).toUpperCase();
-  S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Inscription', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
+  S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Permanent', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
 }
 
 // ----- notes: tabs to write anything in. They are rows of the sheet's Words page (ID, Name, Text, Place, Status) -----------------------------

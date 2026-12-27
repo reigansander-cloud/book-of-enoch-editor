@@ -14,7 +14,7 @@ One card at a time. Left: the card it is inspired by, with its words underneath.
 
 ## The sheet
 
-The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is confirmed, `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Older pages are hidden: right-click a tab to show them.
+The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is confirmed, `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Permanent, Alteration and Instant. Older pages are hidden: right-click a tab to show them.
 
 ## Files
 
