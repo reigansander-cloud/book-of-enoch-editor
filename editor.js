@@ -29,7 +29,7 @@ const IDLE = new Set(['ID', 'From', 'Character', 'Kind', 'Status', 'Picture']);
 const SAME = '(as the old card)';
 function oldWords(f) {
   if (!f) return {}; const e = f.face, sign = u => ' ' + (OLD?.signs?.[/\/d\/([^\]/?]+)/.exec(u)?.[1]] || '?') + ' ', plain = s => String(s || '').replace(/\[icon:([^\]]*)\]/g, (_, u) => sign(u)).replace(/\[\/?(?:b|i|u)\]|\[color:[^\]]*\]|\[\/color\]/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/ ([:.,;!)])/g, '$1').replace(/\( /g, '(').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { Name: String(e.name || '').trim(), Type: String(e.subtype || '').trim(), Text: plain(e.ability) + (e.bonus_mode === 'ability' && e.bonus_ability ? '\n' + plain(e.bonus_ability) : ''), Value: GUESS(f) === 'Vision' ? '' : String(e.influence ?? '') };
+  return { Name: String(e.name || '').trim(), Type: [SORT(f) === 'Alteration' ? 'Alteration' : '', String(e.subtype || '').trim()].filter(Boolean).join(' - '), Coins: String(OLD?.coins?.[f.id] ?? ''), Text: plain(e.ability) + (e.bonus_mode === 'ability' && e.bonus_ability ? '\n' + plain(e.bonus_ability) : ''), Value: GUESS(f) === 'Vision' ? '' : String(e.influence ?? '') };
 }
 function rec(tab, ref, row, base) {
   const d = S.drafts[ref], cur = d ? { ...base, ...d.values } : base, f = tab === 'Cards' && BYID.get(cur.From), was = d?.old || {}, blank = f ? { Kind: GUESS(f), Character: f.who } : null;
@@ -73,7 +73,7 @@ async function save() {
   const refs = dirty(); if (!refs.length || S.saving || !S.url) return hud(); S.saving = true; conn('busy', 'Saving');
   const edits = refs.map(ref => { const d = S.drafts[ref], r = record(ref), values = {}; for (const h in d.values) if (String(d.values[h]) !== String(r.base[h] ?? '')) values[h] = d.values[h]; return { tab: d.tab, row: d.row, match: d.match, values, ref }; }); let bad = null;
   try {
-    const j = await api({ edits: edits.map(e => { const c = record(e.ref).cur, o = e.tab === 'Cards' && c.From ? S.drafts[e.ref].old || oldWords(BYID.get(c.From)) : {}, values = { ...e.values }; for (const h in values) if (h in o && String(values[h]) !== '' && String(values[h]) === String(o[h])) values[h] = SAME; if (e.tab === 'Cards' && c.Status === 'Good') values.Status = 'Good'; return { ...e, values }; }) }); for (const res of j.results) {
+    const j = await api({ edits: edits.map(e => { const c = record(e.ref).cur, o = e.tab === 'Cards' && c.From ? S.drafts[e.ref].old || oldWords(BYID.get(c.From)) : {}, values = { ...e.values }; for (const h in values) if (h in o && h !== 'Coins' && String(values[h]) !== '' && String(values[h]) === String(o[h])) values[h] = SAME; if (e.tab === 'Cards' && c.Status === 'Good') values.Status = 'Good'; return { ...e, values }; }) }); for (const res of j.results) {
       if (!res.ok) { bad = res.error; continue; } const t = tabData(res.tab), had = t.rows.find(r => r.row === res.row); if (had) had.cells = res.cells; else t.rows.push({ row: res.row, cells: res.cells });
       const to = res.tab + '#' + res.row, d = S.drafts[res.ref], sent = edits.find(e => e.ref === res.ref).values; delete S.drafts[res.ref];
       for (const h in d.values) if (!(h in sent) || String(d.values[h]) === String(sent[h])) delete d.values[h]; if (Object.keys(d.values).length) { const id = TABS[res.tab].id; S.drafts[to] = { ...d, row: res.row, match: { column: id, value: res.cells[t.headers.indexOf(id)] } }; }
@@ -148,12 +148,13 @@ function who(page) {
 function askFile() { const a = el('div', 'ask', '<p>To see the cards you are rewriting, choose your private notes file once: <b>Editor/private_cards.js</b> in the Book of Enoch folder. It stays in this browser.</p>'); a.append(btn('book', 'Choose the file', openSetup, 'btn primary')); return a; }
 
 // ----- a character's cards: the old one on the left, yours on the right ------------------------------------------------
-const GUESS = f => /^(Moment|Condition|Alteration|Income|Battlefield|Body Part|Special|Ability|Stratagem|Age|Catastrophe|Sign)$/.test(f.type) ? 'Vision' : 'Inscription', norm = s => String(s || '').replace(/\[[^\]]*\]/g, '').toLowerCase();
+/** What sort of card the old one was, tokens and other sides included. Only what stays on the table with a value of its own is an Inscription. */
+const SORT = f => { const e = f.face, s = f.type === 'Token' ? e.token_type || '' : f.side && e.supertype || f.type; return s === 'permanent' ? e.influence ? 'Unit' : '' : s; }, GUESS = f => /^(Unit|Structure|Trait)$/.test(SORT(f)) ? 'Inscription' : 'Vision', norm = s => String(s || '').replace(/\[[^\]]*\]/g, '').toLowerCase();
 const hitFace = (f, q) => norm([f.face.name, f.face.subtype, f.face.ability, f.set].join('\n')).includes(q), hitRec = (r, q) => Object.entries(r.cur).some(([h, v]) => !/^(ID|From|Picture|Status)$/.test(h) && norm(v).includes(q));
-/** The order of a page: by what the new version costs in Coins, then those with no price, those still to write, and the deleted ones last.
+/** The order of a page: by what the new version costs in Coins, or what the old one would cost where nothing is written yet; the deleted ones last.
     It is made when you come to the page and holds still while you work there; a card you add goes on top. */
 function order(name, faces, own, w) {
-  if (S.order?.name !== name) { const at = l => { const c = l.map(r => parseFloat(val(r, 'Coins'))).filter(n => !isNaN(n)); return c.length ? Math.min(...c) : 1e6; }, k = [...faces.map((f, i) => [f.id, w.out.has(f.id) ? 1e9 : w.by.has(f.id) ? at(w.by.get(f.id)) : 1e7, i]), ...own.map((r, i) => [val(r, 'ID'), at([r]), i])]; S.order = { name, ids: k.sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]) }; }
+  if (S.order?.name !== name) { const at = l => { const c = l.map(r => parseFloat(val(r, 'Coins'))).filter(n => !isNaN(n)); return c.length ? Math.min(...c) : 1e6; }, k = [...faces.map((f, i) => [f.id, w.out.has(f.id) ? 1e9 : w.by.has(f.id) ? at(w.by.get(f.id)) : +OLD?.coins?.[f.id] || 1e7, i]), ...own.map((r, i) => [val(r, 'ID'), at([r]), i])]; S.order = { name, ids: k.sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]) }; }
   const has = new Set(S.order.ids); S.order.ids.unshift(...own.map(r => val(r, 'ID')).filter(i => !has.has(i))); S.order.ids.push(...faces.map(f => f.id).filter(i => !has.has(i))); return S.order.ids;
 }
 function work(page, name, done) {
@@ -179,7 +180,7 @@ function pair(f, w) {
 function redo(from) { const old = from && document.querySelector(`.pair[data-id="${CSS.escape(from)}"]`), f = BYID.get(from); if (old && f) { old.replaceWith(pair(f, written())); work.tabs?.(); } else render(true); }
 /** Both sides at once: the old card with its preview, and its new version ready to write (a blank one if there is none yet). */
 function openBoth(f) { if (S.sel?.from === f.id) return; const w = written(), l = !w.out.has(f.id) && w.by.get(f.id); if (l) choose({ from: f.id, ref: l[0].ref }, true); else if (w.out.has(f.id)) choose({ from: f.id }); else begin(f); }
-function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; const old = oldWords(f); Object.assign(v, old); if (g) { v.Name = g.n; v.Text = g.x; v.Type = ''; v.Coins = g.c; v.Value = g.k !== 'Vision' ? g.v : ''; } const ref = addRow('Cards', v, old); if (g) later(); choose({ from: f.id, ref }, true); }
+function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; const old = oldWords(f); Object.assign(v, old); if (g) { v.Name = g.n; v.Text = g.x; v.Type = ''; v.Coins = old.Coins || g.c; v.Value = g.k !== 'Vision' ? g.v : ''; } const ref = addRow('Cards', v, old); if (g) later(); choose({ from: f.id, ref }, true); }
 function addNew(tab, name) {
   if (tab !== 'Cards') { const v = { Status: 'Update' }; if (TABS[tab].id === 'ID') v.ID = newId({ Enemies: 'E', Omens: 'O', Characters: 'H' }[tab]); S.find = ''; const ref = addRow(tab, v); S.sel = { ref }; render(); focusIn(ref); return; }
   S.find = ''; S.todo = false; const ref = addRow('Cards', { ID: newId('V'), From: '', Character: name || 'Neutral', Kind: 'Inscription', Status: 'Update' }); S.sel = { ref }; const to = '#/' + ['Cards', name].map(encodeURIComponent).join('/'); S.focus = ref; if (location.hash === to) { render(); focusIn(ref); } else location.hash = to;
