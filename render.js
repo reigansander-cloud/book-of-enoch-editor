@@ -50,7 +50,7 @@ function cardEl(c) {
   el.innerHTML = `${c.pic ? `<div class="pic" style="${c.pic}"></div>` : `<div class="words">${esc(c.name || '')}</div>`}${s.length ? `<div class="shade"></div><div class="foot${s.length > 3 ? ' many' : ''}">${s.map(([i, n]) => `<span><img src="art/signs/${esc(i)}.webp" alt="" onerror="this.remove()">${esc(n)}</span>`).join('')}</div>` : ''}<div class="rim"></div>${c.vision || c.value == null ? '' : `<div class="n">${esc(c.value === '' ? 0 : c.value)}</div>`}${+c.duration ? `<div class="mark"><img src="art/signs/deal.webp" alt="">${esc(c.duration)}</div>` : ''}`;
   return el;
 }
-function scaled(el, zoom) { const box = document.createElement('div'); box.style.cssText = `width:${200 * zoom}px;height:${300 * zoom}px;margin:0 auto`; el.style.transform = `scale(${zoom})`; box.appendChild(el); return box; }
+function scaled(el, zoom) { const box = document.createElement('div'); box.className = 'scaled'; box.style.cssText = `width:${200 * zoom}px;height:${300 * zoom}px;margin:0 auto`; el.style.transform = `scale(${zoom})`; box.appendChild(el); return box; }
 function tipEl(t) {
   const el = document.createElement('div'), used = wordList().filter(([w]) => w && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t.text || '')).slice(0, 8); el.className = 'tip';
   el.innerHTML = `<h5>${esc(t.name || '(no name)')}</h5><div class="under">${esc(t.under || '')}</div>${rulesHtml(t.text || 'No effect.')}${used.map(([w, m]) => `<div class="w"><b>${signOf(w)}${esc(w)}</b>${esc(m)}</div>`).join('')}`; return el;
