@@ -64,3 +64,8 @@ dialog { background: var(--pop); color: var(--fg); border: 1px solid var(--line)
 #artPick { width: min(1100px, 94vw); } #artGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 66vh; overflow-y: auto; } #artGrid button { aspect-ratio: 2/3; border-radius: 6px; overflow: hidden; border: 2px solid transparent; } #artGrid button.on { border-color: var(--primary); } #artGrid button:hover { border-color: #fff8; } #artGrid .pic { width: 100%; height: 100%; background-size: cover; }
 @media (max-width: 1150px) { .side { width: 260px; } .side .cards2 .scaled { zoom: .72; } .pair { column-gap: 284px; } }
 @media (max-width: 860px) { .work { flex-direction: column; } .side { width: 100%; position: static; max-height: none; order: -1; } .pair { grid-template-columns: 1fr; } .pair > .new { grid-column: 1; } .three { display: flex; } .three > .side { align-self: center; } .heads { display: none; } .tiles { grid-template-columns: 1fr 1fr; } #bar { overflow-x: auto; } }
+
+/* a new version that is still as the old card; the numbers added from a drop-down; Completed */
+.entry.asis > * { opacity: .62; } .entry.asis { border-style: dashed; } .entry.asis:hover > * { opacity: 1; }
+.edit select.add { margin-top: 3px; height: 30px; font-size: 12px; } .edit .extra { margin: 5px 0 0; justify-content: space-between; } .edit select[hidden] { display: none; }
+.finish { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 36px; margin-top: 10px; border-radius: 6px; background: #1f6b3a; color: #fff; font-weight: 600; font-size: 13px; } .finish:hover { background: #2a8549; } .finish.off { background: transparent; color: #262626; border: 1px solid var(--line); }

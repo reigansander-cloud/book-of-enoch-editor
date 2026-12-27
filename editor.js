@@ -25,18 +25,28 @@ function snapshot() { const tabs = {}; for (const n in TABS) { const p = E.snaps
 const tabData = t => (S.data && S.data.tabs[t]) || { headers: [], rows: [] };
 const now = ref => { while (S.alias[ref]) ref = S.alias[ref]; return ref; };
 const IDLE = new Set(['ID', 'From', 'Character', 'Kind', 'Status', 'Picture']);
-function rec(tab, ref, row, base) { const d = S.drafts[ref], cur = d ? { ...base, ...d.values } : base; return { tab, ref, row, base, cur, dirty: !!d && Object.keys(d.values).some(k => String(d.values[k]) !== String(base[k] ?? '')) && (row > 0 || cur.Status === 'Left out' || Object.keys(d.values).some(k => !IDLE.has(k) && String(d.values[k]).trim() !== '')) }; }
-function baseOf(t, r) { const b = {}; t.headers.forEach((h, i) => { if (h) b[h] = r.cells[i] ?? ''; }); return b; }
+// A new version starts as the old card. A part that is still as it was isn't copied to the sheet: its cell says SAME, and the words come from the private file.
+const SAME = '(as the old card)';
+function oldWords(f) {
+  if (!f) return {}; const e = f.face, sign = u => ' ' + (OLD?.signs?.[/\/d\/([^\]/?]+)/.exec(u)?.[1]] || '?') + ' ', plain = s => String(s || '').replace(/\[icon:([^\]]*)\]/g, (_, u) => sign(u)).replace(/\[\/?(?:b|i|u)\]|\[color:[^\]]*\]|\[\/color\]/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/ ([:.,;!)])/g, '$1').replace(/\( /g, '(').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { Name: String(e.name || '').trim(), Type: String(e.subtype || '').trim(), Text: plain(e.ability) + (e.bonus_mode === 'ability' && e.bonus_ability ? '\n' + plain(e.bonus_ability) : ''), Value: GUESS(f) === 'Vision' ? '' : String(e.influence ?? '') };
+}
+function rec(tab, ref, row, base) {
+  const d = S.drafts[ref], cur = d ? { ...base, ...d.values } : base, f = tab === 'Cards' && BYID.get(cur.From), was = d?.old || {}, blank = f ? { Kind: GUESS(f), Character: f.who } : null;
+  const own = k => k in was ? String(d.values[k]).trim() !== String(was[k]).trim() : blank && k in blank ? d.values[k] !== blank[k] : !IDLE.has(k) && String(d.values[k]).trim() !== '';
+  return { tab, ref, row, base, cur, dirty: !!d && Object.keys(d.values).some(k => String(d.values[k]) !== String(base[k] ?? '')) && (row > 0 || /^(Left out|Good)$/.test(cur.Status) || Object.keys(d.values).some(own)) };
+}
+function baseOf(t, r) { const b = {}; t.headers.forEach((h, i) => { if (h) b[h] = r.cells[i] ?? ''; }); if (b.From && Object.values(b).includes(SAME)) { const o = oldWords(BYID.get(b.From)); for (const h in b) if (b[h] === SAME && h in o) b[h] = o[h]; } return b; }
 function records(tab) { const t = tabData(tab), l = t.rows.map(r => rec(tab, tab + '#' + r.row, r.row, baseOf(t, r))); for (const ref in S.drafts) if (S.drafts[ref].tab === tab && !S.drafts[ref].row) l.push(rec(tab, ref, 0, {})); return l; }
 function record(ref) { ref = now(ref); const d = S.drafts[ref], tab = ref.split('#')[0], t = tabData(tab), row = d ? d.row : +ref.split('#')[1], r = row ? t.rows.find(x => x.row === row) : null; return r ? rec(tab, ref, row, baseOf(t, r)) : d ? rec(tab, ref, 0, {}) : null; }
 const val = (r, h) => String(r.cur[h] ?? '');
 function setVal(ref, h, v) {
   ref = now(ref); const r = record(ref); if (!r) return; const id = TABS[r.tab].id;
-  (S.drafts[ref] ||= { tab: r.tab, row: r.row, match: { column: id, value: r.base[id] ?? '' }, values: {} }).values[h] = v; if (r.row && h !== 'Status' && !('Status' in S.drafts[ref].values) && r.base.Status === 'Good') { S.drafts[ref].values.Status = 'Update'; const s = document.querySelector('.edit .left select'); if (s) s.value = 'Update'; }
+  (S.drafts[ref] ||= { tab: r.tab, row: r.row, match: { column: id, value: r.base[id] ?? '' }, values: {} }).values[h] = v; if (r.row && h !== 'Status' && r.tab !== 'Cards' && !('Status' in S.drafts[ref].values) && r.base.Status === 'Good') { S.drafts[ref].values.Status = 'Update'; const s = document.querySelector('.edit .left select'); if (s) s.value = 'Update'; }
   saveStore(); hud(); later();
 }
 let _new = 0; const newId = p => p + '-' + Date.now().toString(36).toUpperCase() + (_new++).toString(36).toUpperCase();
-function addRow(tab, values) { const ref = tab + '#new' + newId('x'); S.drafts[ref] = { tab, row: 0, match: null, values }; saveStore(); return ref; }
+function addRow(tab, values, old) { const ref = tab + '#new' + newId('x'); S.drafts[ref] = { tab, row: 0, match: null, values, ...(old ? { old } : {}) }; saveStore(); return ref; }
 const dirty = () => Object.keys(S.drafts).filter(ref => record(ref)?.dirty);
 let _words = null; function wordList() { return _words ||= records('Words').filter(r => val(r, 'Status') !== 'Delete').map(r => [val(r, 'Word'), val(r, 'Meaning')]); }
 
@@ -63,7 +73,7 @@ async function save() {
   const refs = dirty(); if (!refs.length || S.saving || !S.url) return hud(); S.saving = true; conn('busy', 'Saving');
   const edits = refs.map(ref => { const d = S.drafts[ref], r = record(ref), values = {}; for (const h in d.values) if (String(d.values[h]) !== String(r.base[h] ?? '')) values[h] = d.values[h]; return { tab: d.tab, row: d.row, match: d.match, values, ref }; }); let bad = null;
   try {
-    const j = await api({ edits }); for (const res of j.results) {
+    const j = await api({ edits: edits.map(e => { const c = record(e.ref).cur, o = e.tab === 'Cards' && c.From ? S.drafts[e.ref].old || oldWords(BYID.get(c.From)) : {}, values = { ...e.values }; for (const h in values) if (h in o && String(values[h]) !== '' && String(values[h]) === String(o[h])) values[h] = SAME; if (e.tab === 'Cards' && c.Status === 'Good') values.Status = 'Good'; return { ...e, values }; }) }); for (const res of j.results) {
       if (!res.ok) { bad = res.error; continue; } const t = tabData(res.tab), had = t.rows.find(r => r.row === res.row); if (had) had.cells = res.cells; else t.rows.push({ row: res.row, cells: res.cells });
       const to = res.tab + '#' + res.row, d = S.drafts[res.ref], sent = edits.find(e => e.ref === res.ref).values; delete S.drafts[res.ref];
       for (const h in d.values) if (!(h in sent) || String(d.values[h]) === String(sent[h])) delete d.values[h]; if (Object.keys(d.values).length) { const id = TABS[res.tab].id; S.drafts[to] = { ...d, row: res.row, match: { column: id, value: res.cells[t.headers.indexOf(id)] } }; }
@@ -105,6 +115,7 @@ const here = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
 const live = r => !/^(Delete|Left out)$/.test(val(r, 'Status'));
 /** Your new versions by the card they came from, and the cards you left out. */
 function written() { const by = new Map(), out = new Map(), own = []; for (const r of records('Cards')) { const f = val(r, 'From'), s = val(r, 'Status'); if (s === 'Left out') out.set(f, r); else if (s !== 'Delete') { if (f) by.set(f, [...(by.get(f) || []), r]); else own.push(r); } } return { by, out, own }; }
+const ready = (id, w) => { const l = w.by.get(id); return !!l && l.every(r => val(r, 'Status') === 'Good'); }, finished = (f, w) => w.out.has(f.id) || ready(f.id, w);
 function el(t, c, h) { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
 function btn(ic, label, f, c = 'btn', title = '') { const b = el('button', c, (ic ? icon(ic, /btn/.test(c) ? 16 : 14) : '') + (label ? `<span>${esc(label)}</span>` : '')); b.type = 'button'; if (title) b.title = title; b.onclick = e => { e.stopPropagation(); f(e); }; return b; }
 function render(keepPlace) {
@@ -112,7 +123,7 @@ function render(keepPlace) {
   const back = to => { const b = btn('', '', () => go(...to)); b.id = 'back'; b.className = ''; b.innerHTML = icon('back', 18); b.title = 'Back'; bar.append(b); }, title = (t, s) => bar.append(el('h1', '', esc(t) + (s ? `<small>${esc(s)}</small>` : '')));
   if (!p.length) { title('Book of Enoch'); gap(); hub(page); }
   else if (p[0] === 'Cards' && !p[1]) { back([]); title('Cards'); gap(); if (S.find.trim()) work(page, null); else who(page); }
-  else if (p[0] === 'Cards') { back(['Cards']); title(p[1], setsOf(p[1]).join(', ')); gap(true); work(page, p[1]); }
+  else if (p[0] === 'Cards') { back(['Cards']); if (p[1] === '*') title('Completed', 'everyone’s'); else title(p[1], setsOf(p[1]).join(', ')); gap(p[1] !== '*'); work(page, p[1] === '*' ? null : p[1], p[1] === '*' || p[2] === 'Completed'); }
   else if (p[0] === 'Deleted') { back([]); title('Recently Deleted'); gap(); bin(page); }
   else if (TABS[p[0]]) { back([]); title(p[0]); gap(true); plain(page, p[0]); }
   else return go();
@@ -120,18 +131,18 @@ function render(keepPlace) {
   if (window.SHEET_LINK?.sheet) { const a = el('a', 'btn', icon('sheet')); a.href = window.SHEET_LINK.sheet; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open the Google Sheet'; bar.append(a); } hud(); preview(); scrollTo(0, keepPlace ? y : 0);
   function gap(adds) {
     bar.append(el('div', 'gap')); const c = el('span'); c.id = 'conn'; bar.append(c); if (!p.length || p[0] === 'Deleted') return; if (!S.find && !S.finding) { bar.append(btn('search', '', () => { S.finding = true; render(true); $('#find').focus(); }, 'btn', 'Search')); more(); return; } const s = el('div', 'search', icon('search')), i = el('input'); i.placeholder = p[0] === 'Cards' && !p[1] ? 'Search every card…' : 'Search…'; i.value = S.find; i.id = 'find'; let t; i.oninput = () => { S.find = i.value; clearTimeout(t); t = setTimeout(() => { S.sel = null; render(); const n = $('#find'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 220); }; i.onblur = () => { if (!i.value && i.isConnected) { S.finding = false; setTimeout(() => { if (i.isConnected && !S.finding) render(true); }, 180); } }; s.append(i); bar.append(s); more();
-    function more() { if (p[0] === 'Cards' && p[1]) bar.append(btn('', 'Still to write', () => { S.todo = !S.todo; render(); }, 'btn' + (S.todo ? ' on' : ''), 'Show only the cards with no new version yet')); if (adds && !TABS[p[0]].locked) bar.append(btn('plus', p[0] === 'Cards' ? 'New Card' : 'New ' + TABS[p[0]].one, () => addNew(p[0], p[1]))); }
+    function more() { if (p[0] === 'Cards' && !p[1]) bar.append(btn('check', 'Completed', () => go('Cards', '*'), 'btn', 'Every card you have completed')); if (p[0] === 'Cards' && p[1] && p[1] !== '*' && !p[2]) bar.append(btn('', 'Still to write', () => { S.todo = !S.todo; render(); }, 'btn' + (S.todo ? ' on' : ''), 'Show only the cards with no new version yet')); if (adds && !TABS[p[0]].locked) bar.append(btn('plus', p[0] === 'Cards' ? 'New Card' : 'New ' + TABS[p[0]].one, () => addNew(p[0], p[1]))); }
   }
 }
 function setsOf(w) { return [...new Set(FACES.filter(f => f.who === w).map(f => f.set))].sort(); }
 function tile(ic, name, small, to, o = {}) { const b = el('button', 'tile' + (o.wide ? ' wide' : ''), `<div class="ic${o.color ? ' col' : ''}"${o.color ? ` style="background:${o.color}"` : ''}>${icon(ic, 30)}</div><div><b>${esc(name)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`); if (o.title) b.title = o.title; b.onclick = () => go(...to); return b; }
 function hub(page) {
-  const h = el('div', 'hub'), w = written(), done = FACES.filter(f => w.by.has(f.id) || w.out.has(f.id)).length; h.append(tile('grid', 'Cards', FACES.length ? `${done} of ${FACES.length} gone through` : 'Write the new version of each one', ['Cards'], { wide: true }));
+  const h = el('div', 'hub'), w = written(), done = FACES.filter(f => finished(f, w)).length; h.append(tile('grid', 'Cards', FACES.length ? `${done} of ${FACES.length} done` : 'Write the new version of each one', ['Cards'], { wide: true }));
   const g = el('div', 'tiles'); for (const n in TABS) if (n !== 'Cards') g.append(tile(TABS[n].icon, n, '', [n], { title: TABS[n].about })); h.append(g); page.append(h);
 }
 function who(page) {
   const h = el('div', 'hub'), g = el('div', 'tiles'), w = written(); if (!OLD) h.append(askFile());
-  for (const n of E.characters) { const l = FACES.filter(f => f.who === n), d = l.filter(f => w.by.has(f.id) || w.out.has(f.id)).length; g.append(tile('layers', n, '', ['Cards', n], { color: n === 'Neutral' ? null : l.find(f => f.set === setsOf(n)[0])?.color, title: l.length ? `${setsOf(n).join(', ')}: ${d} of ${l.length} written` : '' })); }
+  for (const n of E.characters) { const l = FACES.filter(f => f.who === n), d = l.filter(f => finished(f, w)).length; g.append(tile('layers', n, '', ['Cards', n], { color: n === 'Neutral' ? null : l.find(f => f.set === setsOf(n)[0])?.color, title: l.length ? `${setsOf(n).join(', ')}: ${d} of ${l.length} done` : '' })); }
   h.append(g); page.append(h);
 }
 function askFile() { const a = el('div', 'ask', '<p>To see the cards you are rewriting, choose your private notes file once: <b>Editor/private_cards.js</b> in the Book of Enoch folder. It stays in this browser.</p>'); a.append(btn('book', 'Choose the file', openSetup, 'btn primary')); return a; }
@@ -145,15 +156,15 @@ function order(name, faces, own, w) {
   if (S.order?.name !== name) { const at = l => { const c = l.map(r => parseFloat(val(r, 'Coins'))).filter(n => !isNaN(n)); return c.length ? Math.min(...c) : 1e6; }, k = [...faces.map((f, i) => [f.id, w.out.has(f.id) ? 1e9 : w.by.has(f.id) ? at(w.by.get(f.id)) : 1e7, i]), ...own.map((r, i) => [val(r, 'ID'), at([r]), i])]; S.order = { name, ids: k.sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]) }; }
   const has = new Set(S.order.ids); S.order.ids.unshift(...own.map(r => val(r, 'ID')).filter(i => !has.has(i))); S.order.ids.push(...faces.map(f => f.id).filter(i => !has.has(i))); return S.order.ids;
 }
-function work(page, name) {
+function work(page, name, done) {
   const w = written(), q = S.find.trim().toLowerCase(), mine = FACES.filter(f => !name || f.who === name), loose = [...w.own, ...[...w.by].filter(([f]) => !BYID.has(f)).flatMap(x => x[1])].filter(r => !name || (val(r, 'Character') || 'Neutral') === name);
-  function drawTabs() { const w = written(), d = mine.filter(f => w.by.has(f.id) || w.out.has(f.id)).length; $('#tabs').innerHTML = `<button class="on"><span>All cards</span><small>${mine.length ? `${d} of ${mine.length}` : loose.length}</small></button>`; } work.tabs = name ? drawTabs : null; if (name) drawTabs();
+  function drawTabs() { const w = written(), good = mine.filter(f => !w.out.has(f.id) && ready(f.id, w)).length + w.own.filter(r => val(r, 'Status') === 'Good' && (val(r, 'Character') || 'Neutral') === name).length, d = mine.filter(f => finished(f, w)).length; $('#tabs').innerHTML = ''; for (const [t, n, on, to] of [['All cards', mine.length ? `${d} of ${mine.length} done` : loose.length, !done, ['Cards', name]], ['Completed', good, done, ['Cards', name, 'Completed']]]) { const b = el('button', on ? 'on' : '', `<span>${t}</span><small>${n}</small>`); b.onclick = () => go(...to); $('#tabs').append(b); } } work.tabs = name ? drawTabs : null; if (name) drawTabs();
   const box = el('div', 'work three'), rows = el('div', 'rows'); page.append(box); box.append(rows, side()); if (!OLD) rows.append(askFile());
-  const own = new Map(loose.map(r => [val(r, 'ID'), r])), list = order(name || '*', mine, loose, w).map(i => own.get(i) || BYID.get(i)).filter(Boolean).filter(x => x.ref ? !S.todo && (!q || hitRec(x, q)) : (!name || x.who === name) && (!q || hitFace(x, q) || (w.by.get(x.id) || []).some(r => hitRec(r, q))) && (!S.todo || !w.by.has(x.id) && !w.out.has(x.id) || S.sel?.from === x.id));
+  const own = new Map(loose.map(r => [val(r, 'ID'), r])), global = !name && !done, list = order((name || '*') + (done ? '/done' : ''), mine, loose, w).map(i => own.get(i) || BYID.get(i)).filter(Boolean).filter(x => global || (x.ref ? val(x, 'Status') === 'Good' : !w.out.has(x.id) && ready(x.id, w)) === !!done).filter(x => x.ref ? (done || !S.todo) && (!q || hitRec(x, q)) : (!name || x.who === name) && (!q || hitFace(x, q) || (w.by.get(x.id) || []).some(r => hitRec(r, q))) && (done || !S.todo || !w.by.has(x.id) && !w.out.has(x.id) || S.sel?.from === x.id));
   const row = (x, w) => { if (!x.ref) return pair(x, w); const p = el('div', 'pair'), n = el('div', 'new'); n.append(card(x)); p.append(n); return p; };
   if (list.length) rows.append(el('div', 'pair heads', `<div>${esc(src())}</div><div class="new">New version</div>`)); for (const x of list.slice(0, S.shown)) rows.append(row(x, w));
   if (list.length > S.shown) { const more = el('div', 'empty', 'More…'); rows.append(more); new IntersectionObserver((s, o) => { if (!s[0].isIntersecting) return; o.disconnect(); const at = S.shown; S.shown += 60; const w2 = written(); more.before(...list.slice(at, S.shown).map(x => row(x, w2))); if (S.shown >= list.length) more.remove(); else o.observe(more); }, { rootMargin: '900px' }).observe(more); }
-  if (!list.length && OLD) rows.append(el('div', 'empty', q ? 'Nothing matches.' : S.todo ? 'Nothing left to write here.' : 'Nothing here yet. Press New Card to write one.'));
+  if (!list.length && OLD) rows.append(el('div', 'empty', q ? 'Nothing matches.' : done ? 'Nothing completed yet. Open a card and press Completed when it is as you want it.' : S.todo ? 'Nothing left to write here.' : 'Nothing here yet. Press New Card to write one.'));
 }
 const CROSS = '<svg class="cross" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M2 5 98 95M98 5 2 95" vector-effect="non-scaling-stroke"/></svg>';
 function pair(f, w) {
@@ -161,14 +172,14 @@ function pair(f, w) {
   const t = el('div', 'tools'); t.style.background = f.color; t.append(w.out.has(f.id) ? btn('undo', '', () => leaveOut(f, false), 'tool', 'Put it back') : btn('trash', '', () => leaveOut(f, true), 'tool del', 'Delete: put an X over it')); a.append(t); if (w.out.has(f.id)) a.insertAdjacentHTML('beforeend', CROSS); p.append(a);
   const n = el('div', 'new'), l = w.out.has(f.id) ? [] : w.by.get(f.id) || []; p.append(n); l.forEach(r => n.append(card(r, f)));
   if (w.out.has(f.id) && !l.length) { const o = el('div', 'outnote', w.by.has(f.id) ? 'Deleted, with its new version' : 'Deleted'); o.append(btn('undo', 'Put it back', () => leaveOut(f, false))); n.append(o); }
-  else if (!l.length) { const x = el('div', 'write'); x.append(btn('plus', 'Write the new version', () => begin(f), '')); if (E.game[f.id]) x.append(btn('', 'start from the one in the game', () => begin(f, E.game[f.id]), 'from', E.game[f.id].n + '\n' + E.game[f.id].x)); n.append(x); }
+  else if (!l.length) { const x = el('div', 'entry asis', shown({ cur: { Kind: GUESS(f), ...oldWords(f) } })); x.style.background = f.color; x.title = 'Still as the old card. Click to change it.'; x.onclick = e => { e.stopPropagation(); openBoth(f); }; n.append(x); if (E.game[f.id]) n.append(btn('', 'Start from the one in the game', () => begin(f, E.game[f.id]), 'again', E.game[f.id].n + '\n' + E.game[f.id].x)); }
   else n.append(btn('plus', 'Another version', () => begin(f), 'again'));
   return p;
 }
 function redo(from) { const old = from && document.querySelector(`.pair[data-id="${CSS.escape(from)}"]`), f = BYID.get(from); if (old && f) { old.replaceWith(pair(f, written())); work.tabs?.(); } else render(true); }
 /** Both sides at once: the old card with its preview, and its new version ready to write (a blank one if there is none yet). */
 function openBoth(f) { if (S.sel?.from === f.id) return; const w = written(), l = !w.out.has(f.id) && w.by.get(f.id); if (l) choose({ from: f.id, ref: l[0].ref }, true); else if (w.out.has(f.id)) choose({ from: f.id }); else begin(f); }
-function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; if (g) { v.Name = g.n; v.Text = g.x; v.Coins = g.c; if (g.k !== 'Vision') v.Value = g.v; } const ref = addRow('Cards', v); if (g) later(); choose({ from: f.id, ref }, true); }
+function begin(f, g) { const v = { ID: newId('V'), From: f.id, Character: f.who, Kind: g ? g.k : GUESS(f), Status: 'Update' }; if (E.pics[f.id]) v.Picture = E.pics[f.id]; const old = oldWords(f); Object.assign(v, old); if (g) { v.Name = g.n; v.Text = g.x; v.Type = ''; v.Coins = g.c; v.Value = g.k !== 'Vision' ? g.v : ''; } const ref = addRow('Cards', v, old); if (g) later(); choose({ from: f.id, ref }, true); }
 function addNew(tab, name) {
   if (tab !== 'Cards') { const v = { Status: 'Update' }; if (TABS[tab].id === 'ID') v.ID = newId({ Enemies: 'E', Omens: 'O', Characters: 'H' }[tab]); S.find = ''; const ref = addRow(tab, v); S.sel = { ref }; render(); focusIn(ref); return; }
   S.find = ''; S.todo = false; const ref = addRow('Cards', { ID: newId('V'), From: '', Character: name || 'Neutral', Kind: 'Inscription', Status: 'Update' }); S.sel = { ref }; const to = '#/' + ['Cards', name].map(encodeURIComponent).join('/'); S.focus = ref; if (location.hash === to) { render(); focusIn(ref); } else location.hash = to;
@@ -183,29 +194,42 @@ function choose(to, focus) {
 function focusIn(ref) { const e = document.querySelector(`[data-ref="${CSS.escape(now(ref))}"]`) || document.querySelector('.entry.edit'); if (!e) return; const i = e.querySelector('.nm'); i?.focus({ preventScroll: true }); const b = e.getBoundingClientRect(); if (b.bottom > innerHeight || b.top < 120) e.scrollIntoView({ block: 'center' }); }
 
 // ----- one of yours --------------------------------------------------------------------------------------------------
+function shown(r) {
+  const vision = val(r, 'Kind') === 'Vision', chips = [['Edge', '#b91c1c'], ['Calligraphy', '#1d4ed8'], ['Duration', '#7e22ce']].filter(([h]) => val(r, h)).map(([h, c]) => `<span class="chip" style="color:${c}">${h} ${esc(val(r, h))}</span>`).join('') + (val(r, 'Coins') ? `<span class="chip" style="color:#7a5200">${esc(val(r, 'Coins'))} Coins</span>` : '') + (val(r, 'Status') === 'Idea' ? '<span class="st Idea">Idea</span>' : '');
+  return `${vision ? '' : `<div class="val">${esc(val(r, 'Value') || '–')}</div>`}<div class="body"><span class="name">${esc(val(r, 'Name') || 'Untitled')}</span><span class="kind">${esc(val(r, 'Kind') + (val(r, 'Type') ? ' - ' + val(r, 'Type') : ''))}</span>${val(r, 'Text') ? `<div class="say">${rulesHtml(val(r, 'Text'))}</div>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div>`;
+}
+/** Completed: the card (every version of it) leaves the list, for the Completed tab. */
+function complete(r, yes) {
+  const from = val(record(r.ref), 'From'), l = from && BYID.has(from) ? (written().by.get(from) || []).map(x => x.ref) : [now(r.ref)], was = l.map(x => val(record(x), 'Status')); l.forEach(x => setVal(x, 'Status', yes ? 'Good' : 'Update')); S.sel = null; render(true);
+  toast(yes ? 'Completed.' : 'Back in the list.', false, () => { l.forEach((x, i) => setVal(x, 'Status', was[i] || 'Update')); render(true); });
+}
 function card(r, f) {
   const on = S.sel?.ref && now(S.sel.ref) === r.ref, vision = val(r, 'Kind') === 'Vision', bg = f ? f.color : FACES.find(x => x.who === val(r, 'Character'))?.color || '#b9b3a6'; const e = el('div', 'entry' + (on ? ' sel edit' : '')); e.style.background = bg; e.dataset.ref = r.ref;
   if (!on) {
-    const chips = [['Edge', '#b91c1c'], ['Calligraphy', '#1d4ed8'], ['Duration', '#7e22ce']].filter(([h]) => val(r, h)).map(([h, c]) => `<span class="chip" style="color:${c}">${h} ${esc(val(r, h))}</span>`).join('') + (val(r, 'Coins') ? `<span class="chip" style="color:#7a5200">${esc(val(r, 'Coins'))} Coins</span>` : '') + (/^(Good|Idea)$/.test(val(r, 'Status')) ? `<span class="st ${esc(val(r, 'Status'))}">${esc(val(r, 'Status'))}</span>` : '');
-    e.innerHTML = `${vision ? '' : `<div class="val">${esc(val(r, 'Value') || '–')}</div>`}<div class="body"><span class="name">${esc(val(r, 'Name') || 'Untitled')}</span><span class="kind">${esc(val(r, 'Kind') + (val(r, 'Type') ? ' - ' + val(r, 'Type') : ''))}</span>${val(r, 'Text') ? `<div class="say">${rulesHtml(val(r, 'Text'))}</div>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div>`;
+    e.innerHTML = shown(r);
     const t = el('div', 'tools'); t.style.background = bg; t.append(btn('copy', '', () => twin(r), 'tool', 'Duplicate'), btn('trash', '', () => remove(r), 'tool del', 'Delete')); e.append(t); e.onclick = x => { x.stopPropagation(); choose({ from: val(r, 'From') || undefined, ref: r.ref }, true); }; return e;
   }
   const left = el('div', 'left'), body = el('div', 'body'); e.append(left, body); e.onclick = x => x.stopPropagation(); if (!vision) left.append(input(r, 'Value', '0', '', true)); const lr = el('div', 'row'); lr.append(btn('copy', '', () => twin(r), 'tool', 'Duplicate'), btn('trash', '', () => remove(r), 'tool del', 'Delete')); left.append(lr, status(r));
+  const good = val(r, 'Status') === 'Good', end = btn(good ? 'undo' : 'check', good ? 'Put back in the list' : 'Completed', () => complete(r, !good), 'finish' + (good ? ' off' : ''), good ? '' : 'Done with this card: it leaves the list, for the Completed tab');
   const a = el('div', 'row'); a.append(input(r, 'Name', 'Name', 'nm')); const ty = input(r, 'Type', 'Type'); ty.classList.add('ty'); a.append(ty);
-  const seg = el('div', 'seg'); for (const k of ['Inscription', 'Vision']) seg.append(btn('', k, () => { setVal(r.ref, 'Kind', k); again(r); }, val(r, 'Kind') === k ? 'on' : '')); const b = el('div', 'row'); b.style.flexWrap = 'wrap'; b.append(seg); const who1 = el('select'); who1.style.width = '120px'; for (const c of E.characters) who1.append(new Option(c, c, false, c === val(r, 'Character'))); who1.title = 'Whose card it is'; who1.onchange = () => { setVal(r.ref, 'Character', who1.value); if (!val(r, 'From')) toast('Moved to ' + who1.value + '.'); }; b.append(who1, picBtn(r)); const b2 = el('div', 'row'); b2.style.flexWrap = 'wrap'; b2.append(num(r, 'Coins'), num(r, 'Edge'), num(r, 'Calligraphy'), num(r, 'Duration'));
-  body.append(a, b, b2, area(r, 'Text', 'What the card does'), foot(r)); return e;
+  const seg = el('div', 'seg'); for (const k of ['Inscription', 'Vision']) seg.append(btn('', k, () => { setVal(r.ref, 'Kind', k); again(r); }, val(r, 'Kind') === k ? 'on' : '')); const b = el('div', 'row'); b.style.flexWrap = 'wrap'; b.append(seg); const who1 = el('select'); who1.style.width = '120px'; for (const c of E.characters) who1.append(new Option(c, c, false, c === val(r, 'Character'))); who1.title = 'Whose card it is'; who1.onchange = () => { setVal(r.ref, 'Character', who1.value); if (!val(r, 'From')) toast('Moved to ' + who1.value + '.'); }; b.append(who1, num(r, 'Coins'));
+  const two = el('div', 'two'), x = el('div', '', CLAR); two.style.marginTop = '8px'; x.append(area(r, CLAR, 'How it works, if the text leaves a doubt', true)); two.append(x, extras(r)); body.append(a, b, area(r, 'Text', 'What the card does'), two, end); return e;
 }
 function again(r) { const f = val(r, 'From'); if (f && BYID.has(f)) redo(f); else render(true); preview(); }
 function foot(r) {
   const d = el('div'), two = el('div', 'two'); two.style.marginTop = '8px'; for (const [h, p] of [[CLAR, 'How it works, if the text leaves a doubt'], ['Notes', 'Anything else']]) { const x = el('div', '', h); x.append(area(r, h, p, true)); two.append(x); } d.append(two);
   return d;
 }
-function picBtn(r) { const p = +val(r, 'Picture'), b = btn('', 'Picture…', () => pickArt(r), 'mini withpic'); if (p >= 26 && p <= 2850) { const i = el('i'); i.style.cssText = smallPic(p); b.prepend(i); } return b; }
+/** Edge, Calligraphy and Duration: only those the card has, added from a drop-down. */
+function extras(r) {
+  const d = el('div', '', 'Also has'), add = el('select'), has = new Set(); add.className = 'add'; const put = (h, focus) => { has.add(h); const l = el('div', 'row extra'), n = num(r, h); l.append(n, btn('trash', '', () => { setVal(r.ref, h, ''); has.delete(h); l.remove(); list(); }, 'tool del', 'Take it off')); d.append(l); list(); if (focus) n.querySelector('input').focus(); };
+  const list = () => { add.innerHTML = ''; add.append(new Option('Add…', '')); for (const h of ['Edge', 'Calligraphy', 'Duration']) if (!has.has(h)) add.append(new Option(h, h)); add.hidden = has.size === 3; }; add.onchange = () => add.value && put(add.value, true); d.append(add); list(); for (const h of ['Edge', 'Calligraphy', 'Duration']) if (val(r, h)) put(h); return d;
+}
 function input(r, h, ph, c = '', number) { const i = el('input', c); i.value = val(r, h); i.placeholder = ph; i.dataset.h = h; if (number) i.inputMode = 'numeric'; i.oninput = () => { setVal(r.ref, h, i.value.trim() === '' ? '' : i.value); preview(); }; return i; }
 function num(r, h) { const l = el('label', '', h); l.append(input(r, h, '–', '', true)); return l; }
 function area(r, h, ph, small) { const t = el('textarea', small ? 'small' : ''); t.rows = small ? 1 : 3; t.value = val(r, h); t.placeholder = ph; t.dataset.h = h; const fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; t.oninput = () => { setVal(r.ref, h, t.value); fit(); preview(); }; requestAnimationFrame(fit); return t; }
-function status(r) { const s = el('select'); s.title = 'Good: as it should be. Update: changed. Idea: not for the game yet.'; for (const x of ['Good', 'Update', 'Idea']) s.append(new Option(x, x, false, x === val(r, 'Status'))); s.onchange = () => setVal(r.ref, 'Status', s.value); return s; }
-function twin(r) { r = record(r.ref); const v = { ...r.cur, Status: 'Update' }; if (v.ID) v.ID = newId(v.ID.split('-')[0] || 'V'); const id = TABS[r.tab].id; if (id !== 'ID') v[id] += ' (copy)'; const ref = addRow(r.tab, v); later(); if (r.tab === 'Cards') choose({ from: val(r, 'From') || undefined, ref }, true); else { S.sel = { ref }; render(true); focusIn(ref); } }
+function status(r) { const s = el('select'); s.title = r.tab === 'Cards' ? 'Idea: not for the game yet.' : 'Good: as it should be. Update: changed. Idea: not for the game yet.'; if (r.tab === 'Cards' && val(r, 'Status') === 'Good') s.hidden = true; for (const x of r.tab === 'Cards' ? ['Update', 'Idea'] : ['Good', 'Update', 'Idea']) s.append(new Option(x, x, false, x === val(r, 'Status'))); s.onchange = () => setVal(r.ref, 'Status', s.value); return s; }
+function twin(r) { r = record(r.ref); const v = { ...r.cur, Status: 'Update' }; if (v.ID) v.ID = newId(v.ID.split('-')[0] || 'V'); const id = TABS[r.tab].id; if (id !== 'ID') v[id] += ' (copy)'; const of = r.tab === 'Cards' && BYID.get(v.From), ref = addRow(r.tab, v, of ? oldWords(of) : null); later(); if (r.tab === 'Cards') choose({ from: val(r, 'From') || undefined, ref }, true); else { S.sel = { ref }; render(true); focusIn(ref); } }
 function remove(r) {
   r = record(r.ref); const from = val(r, 'From'), was = val(r, 'Status'); if (S.sel?.ref && now(S.sel.ref) === r.ref) S.sel = from ? { from } : null;
   if (!r.row && !r.dirty) { delete S.drafts[r.ref]; saveStore(); } else setVal(r.ref, 'Status', 'Delete'); const show = () => { if (r.tab === 'Cards' && from && BYID.has(from)) redo(from); else render(true); preview(); }; show();
@@ -240,7 +264,7 @@ function preview() {
 }
 const omenPic = id => /^O-[a-z_]+$/.test(id) ? `background-image:url(art/pages/${id.slice(2)}.webp)` : '';
 function pickArt(r) {
-  r = record(r.ref); const g = $('#artGrid'), foe = r.tab === 'Enemies', cur = +val(r, 'Picture'), used = new Set(foe ? [] : records('Cards').filter(live).map(x => +val(x, 'Picture'))), all = foe ? [...Array(25).keys()].map(i => i + 1) : [...Array(2825).keys()].map(i => i + 26).sort((a, b) => used.has(a) - used.has(b) || a - b), pick = n => { setVal(r.ref, 'Picture', n); document.querySelector('.edit .withpic')?.replaceWith(picBtn(record(r.ref))); preview(); $('#artPick').close(); }; g.innerHTML = ''; $('#artNone').onclick = () => pick('');
+  r = record(r.ref); const g = $('#artGrid'), foe = r.tab === 'Enemies', cur = +val(r, 'Picture'), used = new Set(foe ? [] : records('Cards').filter(live).map(x => +val(x, 'Picture'))), all = foe ? [...Array(25).keys()].map(i => i + 1) : [...Array(2825).keys()].map(i => i + 26).sort((a, b) => used.has(a) - used.has(b) || a - b), pick = n => { setVal(r.ref, 'Picture', n); preview(); $('#artPick').close(); }; g.innerHTML = ''; $('#artNone').onclick = () => pick('');
   const io = new IntersectionObserver(s => s.forEach(x => { if (x.isIntersecting) { const i = +x.target.dataset.n; x.target.firstChild.style.cssText = foe ? `background-image:url(art/enemies/${i}.webp)` : smallPic(i); io.unobserve(x.target); } }), { root: g, rootMargin: '300px' }); for (const i of all) { const b = el('button', i === cur ? 'on' : '', '<div class="pic"></div>'); b.dataset.n = i; b.onclick = () => pick(i); g.append(b); io.observe(b); } $('#artPick').showModal();
 }
 
