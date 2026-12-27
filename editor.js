@@ -17,6 +17,9 @@ const done = c => c.Status === 'Good' || c.Status === 'Delete', isNew = id => !B
 /** What still has to be filled in before a card can be confirmed. Only a Permanent has a value. */
 const lacking = c => [...(c.Kind === 'Permanent' ? ['Value'] : []), 'Cost', 'Kind', 'Hand'].filter(h => !String(c[h] ?? '').trim()).map(h => h === 'Kind' ? 'Type' : h);
 const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const l = lacking(card(S.at)); b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : 'Confirm (Ctrl+Enter)'; b.setAttribute('aria-label', b.title); };
+/** The value from 1 to 10 that the fewest confirmed Permanents have; the highest of them on a tie. Shown dim in an empty value box. */
+function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (c.Status === 'Good' && c.Kind === 'Permanent' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
+const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = leastUsed(order().filter(x => x.done).map(x => card(x.id))); };
 let _order = null; const stale = () => { _order = null; };
 /** Every card, in the queue's order. */
 function order() { return _order ||= [...new Set([...BASE.keys(), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
@@ -65,7 +68,7 @@ function hud() {
   const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
   $('#count').innerHTML = `${n.toLocaleString('en-GB')} <small>of ${l.length.toLocaleString('en-GB')}</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
   const use = {}; for (const x of l) { const q = card(x.id); if (q.Status === 'Good') use[q.Hand] = (use[q.Hand] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
-  lock(); const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
+  lock(); hint(); const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
 
@@ -98,7 +101,7 @@ function right() {
   const hs = b.querySelectorAll('select')[1], tint = () => { const h = HANDS.find(h => h[0] === hs.value); hs.style.background = h?.[1] || ''; hs.style.borderColor = h?.[1] || ''; hs.style.color = h?.[2] || ''; }; for (const h of HANDS) { const o = [...hs.options].find(o => o.value === h[0]); o.style.background = h[1]; o.style.color = h[2]; } hs.options[0].style.color = '#f1f1f4'; hs.addEventListener('change', tint); tint();
   const src = FROM?.cards[id], t = el('button', 'take'); t.type = 'button'; t.title = 'Fill in with the inspiration’s text'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.take); t.disabled = !src?.text; t.onclick = () => take(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
   const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 3; w.append(a, b, x, y);
-  const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts); lock();
+  const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts); lock(); hint();
 }
 /** The inspiration's own words into your text, to edit from there. Its number too, if you have none yet. */
 function take(id) {
