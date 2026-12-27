@@ -7,28 +7,28 @@ const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Mist', '#93d5f5', '#0c0c10'], ['
 const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, after: {}, touched: false };
 const SVG = (d, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = { back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', next: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', keep: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
-  later: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>', take: '<path d="M2 12h12"/><path d="m10 8 4 4-4 4"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>' };
+  later: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>', revert: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>' };
 function el(t, c, text) { const e = document.createElement(t); if (c) e.className = c; if (text != null) e.textContent = text; return e; }
 
 // ----- the cards: the queue as it begins, the sheet's rows on top, and what isn't saved yet on top of that ---------------------
-const BASE = new Map(Q.cards.map(([id, h, k, Name, Value, Cost, Text], i) => [id, { ID: id, Hand: Q.hands[h], Kind: Q.kinds[k], Name, Value, Cost, Text, [CLAR]: '', Place: String(i + 1), Status: '' }])), MORE = new Map(Q.cards.map(c => [c[0], { also: c[7], names: c[8] }]));
+const BASE = new Map(Q.cards.map(([id, h, k, Name, Value, Cost, Text], i) => [id, { ID: id, Hand: Q.hands[h], Kind: Q.kinds[k], Name, Value, Cost, Text, [CLAR]: '', Place: String(i + 1), Status: '' }])), MORE = new Map(Q.cards.map(c => [c[0], { also: c[7], names: c[8], why: c[9] }]));
 const WORDS = Q.words.map(([w, f, t]) => [w, new RegExp('\\b(?:' + f + ')\\b'), t]);
-/** Is it still the game's own card, whatever its Hand? */
-const asIs = c => { const b = BASE.get(c.ID); return !!b && [...FIELDS, 'Kind'].every(h => String(c[h] ?? '').trim() === b[h].trim()); };
+/** Is it still the game's own card, in the Hand it was given? */
+const asIs = c => { const b = BASE.get(c.ID); return !!b && [...FIELDS, 'Kind'].every(h => String(c[h] ?? '').trim() === b[h].trim()) && handsOf(c).join() === handsOf(b).join(); };
+const YES = s => s === 'Good' || s === 'Changed'; // Good: kept as it was. Changed: confirmed with something changed, or new
 const card = id => { const c = { ...BASE.get(id), ...S.rows.get(id)?.v, ...S.drafts[id] }; if (!(parseFloat(c.Place) > 0)) c.Place = BASE.get(id)?.Place || '999999'; c.Hand = handsOf(c).join(', '); c.Kind = OLDKIND[c.Kind] || c.Kind; return c; };
-const done = c => c.Status === 'Good' || c.Status === 'Delete', isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
+const done = c => YES(c.Status) || c.Status === 'Delete', isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
 /** What still has to be filled in before a card can be confirmed. Only a Permanent has a value, and those that came without one can stay so. */
 const lacking = c => [...(c.Kind === 'Permanent' && !(BASE.get(c.ID)?.Kind === 'Permanent' && !BASE.get(c.ID).Value) ? ['Value'] : []), 'Cost', 'Kind', 'Hand'].filter(h => !String(c[h] ?? '').trim()).map(h => h === 'Kind' ? 'Type' : h);
-const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const l = lacking(card(S.at)); b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : 'Confirm (Ctrl+Enter)'; b.setAttribute('aria-label', b.title);
-  const k = $('#acts .keep'), c = card(S.at), no = !asIs(c) ? 'You changed this one, so confirm it with the check mark' : !c.Hand ? 'Still needed: Hand' : ''; k.hidden = isNew(S.at); k.disabled = !!no; k.title = no || 'Good as is: keep it unchanged'; k.setAttribute('aria-label', k.title); };
+const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const c = card(S.at), same = asIs(c), l = same ? [] : lacking(c), t = $('#mine .take'); if (b.dataset.same !== String(same)) { b.dataset.same = same; b.classList.toggle('keep', same); b.innerHTML = SVG(ICON[same ? 'keep' : 'yes'], 28); } b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : same ? 'Good as is (Ctrl+Enter)' : 'Confirm your changes (Ctrl+Enter)'; b.setAttribute('aria-label', b.title); if (t) t.disabled = same; };
 /** The value from 1 to 10 that the fewest confirmed Permanents have; the highest of them on a tie. Shown dim in an empty value box. */
-function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (c.Status === 'Good' && c.Kind === 'Permanent' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
+function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (YES(c.Status) && c.Kind === 'Permanent' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
 const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = leastUsed(order().filter(x => x.done).map(x => card(x.id))); };
 let _order = null; const stale = () => { _order = null; };
 /** Every card, in the queue's order. */
-function order() { return _order ||= [...new Set([...BASE.keys(), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
+function order() { return _order ||= [...new Set([...[...BASE.keys()].filter(id => MORE.get(id).why.length || S.rows.has(id)), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
 const front = () => order().find(x => !x.done)?.id ?? null, spot = id => order().findIndex(x => x.id === id);
-function set(id, values) { const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id), Status: 'Update' }, { ...d }); Object.assign(d, values); if ('Place' in values || 'Status' in values) stale(); S.touched = true; keepDrafts(); hud(); later(); }
+function set(id, values) { const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id), Status: 'Update' }, { ...d }); Object.assign(d, values); if (!('Status' in values) && YES(card(id).Status)) d.Status = asIs(card(id)) ? 'Good' : 'Changed'; if ('Place' in values || 'Status' in values) stale(); S.touched = true; keepDrafts(); hud(); later(); }
 
 // ----- keeping things in this browser ------------------------------------------------------------------------------------------
 function loadStore() { let st = {}; try { st = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { /* first visit */ } const L = window.SHEET_LINK || {}; S.url = st.url || L.url || ''; S.key = st.key || L.key || ''; S.drafts = st.drafts || {}; }
@@ -71,7 +71,7 @@ let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
   const c = $('#conn'), l = order(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
   $('#count').innerHTML = `${n.toLocaleString('en-GB')} <small>of ${l.length.toLocaleString('en-GB')}</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
-  const use = {}; for (const x of l) { const q = card(x.id); if (q.Status === 'Good') for (const h of q.Hand === ALL ? HANDS.map(h => h[0]) : q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
+  const use = {}; for (const x of l) { const q = card(x.id); if (YES(q.Status)) for (const h of q.Hand === ALL ? HANDS.map(h => h[0]) : q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
   lock(); hint(); const i = S.at ? spot(S.at) : l.length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
@@ -113,23 +113,23 @@ function handBox(id) {
 function right() {
   const s = $('#mine'), id = S.at; s.scrollTop = 0; if (!id) { const d = el('div', 'none', 'That is every card. Well done!'); s.replaceChildren(d); return; }
   const c = card(id), w = el('div', 'write'), field = (h, name, tag = 'input', cls = '', ph = '') => { const l = el('label', 'fl'), i = el(tag, cls); l.append(el('span', '', name), i); i.value = c[h] ?? ''; i.placeholder = ph; i.dataset.h = h; i.autocomplete = 'off'; i.oninput = () => set(id, { [h]: i.value }); return l; };
-  if (done(c)) w.append(el('div', 'state ' + c.Status, c.Status === 'Good' ? (asIs(c) ? 'Kept as is. You can still change it.' : 'Confirmed. You can still change it.') : 'Marked delete. Confirm it or circle back to keep it.'));
+  if (done(c)) w.append(el('div', 'state ' + (YES(c.Status) ? 'Good' : c.Status), YES(c.Status) ? (c.Status === 'Good' ? 'Kept as is. You can still change it.' : 'Confirmed, with your changes. You can still change it.') : 'Marked delete. Confirm it or circle back to keep it.'));
+  const why = (MORE.get(id)?.why || []).map(r => r === 'source' ? 'From ' + (FROM?.cards[id]?.game || 'another game') : r); if (why.length) w.append(el('div', 'why', why.join(' · ')));
   const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = c.Kind !== 'Permanent'; const co = field('Cost', 'Cost', 'input', 'cost'); co.querySelector('input').inputMode = 'numeric'; a.append(v, co, n);
   const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') v.hidden = i.value !== 'Permanent'; }; x.append(el('span', '', name), i); return x; };
   b.append(pick('Kind', Q.kinds.map(k => [k, k]), 'Type'), handBox(id));
-  const src = FROM?.cards[id], t = el('button', 'take'); t.type = 'button'; t.title = 'Fill in with the inspiration’s text'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.take); t.disabled = !src?.text; t.onclick = () => take(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
+  const t = el('button', 'take'); t.type = 'button'; t.title = 'Back to how it was before your changes'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.revert); t.hidden = isNew(id); t.onclick = () => revert(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
   const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 3; w.append(a, b, x, y, aside(id));
-  const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['keep', 'Good as is', () => finish('Good')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts); lock(); hint();
+  const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts); lock(); hint();
 }
 /** Under the boxes: what else the card has in the game, the cards it names, and what its words mean. Only to read. */
 function aside(id) {
-  const d = el('div', 'aside'), m = MORE.get(id); if (!m) return d; if (m.also) d.append(el('p', '', m.also)); const line = (n, t) => { const p = el('p'); p.append(el('b', '', n), ' ' + t); d.append(p); };
+  const d = el('div', 'aside'), m = MORE.get(id); if (!m) return d; const line = (n, t) => { const p = el('p'); p.append(el('b', '', n), ' ' + t); d.append(p); }; if (m.also) d.append(el('p', '', m.also));
   for (const o of m.names) { const c = BASE.get(o); line(c.Name + (c.Value ? ' (' + c.Value + ')' : ''), c.Text.replace(/\n/g, ' ') || 'No text.'); } let t = BASE.get(id).Text; for (const o of m.names) t = t.split(BASE.get(o).Name).join(''); for (const [w, f, say] of WORDS) if (f.test(t)) line(w + ':', say); return d;
 }
-/** The inspiration's own words into your text, to edit from there. Its number too, if you have none yet. */
-function take(id) {
-  const src = FROM.cards[id], c = card(id), was = { Text: c.Text ?? '', Value: c.Value ?? '' }, num = (src.facts || []).find(f => /^(Power|Strength|Points)$/.test(f[0]))?.[1], v = { Text: src.text }; if (!was.Value.trim() && c.Kind === 'Permanent' && /^\d+$/.test(num || '')) v.Value = num;
-  set(id, v); right(); const t = $('#mine .text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); if (was.Text.trim() && was.Text !== src.text) toast('Your text was replaced.', false, () => { set(id, was); if (S.at === id) right(); });
+/** The card as it was before anything was changed here. */
+function revert(id) {
+  const c = card(id), b = BASE.get(id), keys = [...FIELDS, 'Kind', 'Hand'], was = Object.fromEntries(keys.map(h => [h, c[h] ?? ''])); set(id, Object.fromEntries(keys.map(h => [h, b[h]]))); right(); toast('Back to how it was.', false, () => { set(id, was); if (S.at === id) right(); });
 }
 
 // ----- going through them -----------------------------------------------------------------------------------------------------------------
@@ -137,11 +137,11 @@ function show(id) { const was = S.at; S.at = id; if (was && was !== id && isNew(
 function drop(id) { delete S.drafts[id]; stale(); keepDrafts(); }
 function finish(status) {
   const id = S.at; if (!id) return; const c = card(id), l = order(), nx = l[spot(id) + 1]?.id, wasDone = done(c), back = S.after[id]; delete S.after[id];
-  if (status === 'Good' && !(asIs(c) && c.Hand) && lacking(c).length) { toast('Still needed: ' + lacking(c).join(', ') + '.', true); return; }
+  if (status === 'Good' && !asIs(c) && lacking(c).length) { toast('Still needed: ' + lacking(c).join(', ') + '.', true); return; }
   if (status === 'Good' && !BASE.has(id) && blank(c)) { toast('Write something first, or circle back to it.', true); $('#mine .text').focus(); return; }
   if (status === '' && !wasDone && l.filter(x => !x.done).length === 1) { toast('This is the last one left.', true); return; }
   if (status !== 'Good' && isNew(id) && !S.rows.has(id) && blank(c)) { drop(id); S.at = null; return show(back || front()); }
-  set(id, status ? { Status: status } : { Status: 'Update', Place: String(Math.floor(Math.max(...l.map(x => x.at))) + 1) }); later(60); show(back && back !== id && BASE.has(back) | S.rows.has(back) | back in S.drafts ? back : wasDone && nx ? nx : front());
+  set(id, status ? { Status: status === 'Good' && !asIs(c) ? 'Changed' : status } : { Status: 'Update', Place: String(Math.floor(Math.max(...l.map(x => x.at))) + 1) }); later(60); show(back && back !== id && BASE.has(back) | S.rows.has(back) | back in S.drafts ? back : wasDone && nx ? nx : front());
 }
 function addNew() {
   const id = S.at, l = order(), i = id ? spot(id) : l.length, c = id ? card(id) : null; if (id && isNew(id) && blank(c)) { $('#mine .name').focus(); return; } const lo = l[i - 1]?.at ?? 0, hi = id ? l[i].at : lo + 2, to = 'NEW-' + Date.now().toString(36).toUpperCase();

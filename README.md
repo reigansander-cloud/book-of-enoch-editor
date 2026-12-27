@@ -6,8 +6,9 @@
 
 One card at a time. Left: the card it is inspired by, with its words underneath. Right: the game's own version, filled in, to keep, change or cut. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
 
-- **Thumbs up:** good as is. It works until you change something other than the Hand. **Check mark:** confirm your changes (Ctrl+Enter). **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
-- **Arrow into a box:** puts the inspiration's text in your text box, and its number if you have none yet.
+- **Thumbs up:** good as is. As soon as you change something it becomes a **check mark:** confirm your changes. Ctrl+Enter does either. **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
+- **Curved arrow:** puts the card back to how it was before you changed anything here.
+- **Yellow line:** why the card is on the list. Cards that were fine are not on it, and stay in the game.
 - **Under the boxes:** what else the card has (Ink, Calligraphy, Edge), the cards it names, and what its words mean. Only to read.
 - **Small + beside Hand:** gives the card another Hand ("Greed, Mist" in the sheet). It counts for each of them. **Neutral** stands for every Hand at once, and counts in all of them.
 - **Notes:** opens a popup with tabs to write anything in. They are kept on the sheet’s `Words` page; a deleted note is only marked `Delete` there.
@@ -18,7 +19,7 @@ One card at a time. Left: the card it is inspired by, with its words underneath.
 
 ## The sheet
 
-The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is confirmed, `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Permanent, Alteration and Instant. Older pages are hidden: right-click a tab to show them.
+The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is kept as is, `Changed` is confirmed with changes (or new), `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Permanent, Alteration and Instant. Older pages are hidden: right-click a tab to show them.
 
 ## Files
 
