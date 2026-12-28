@@ -19,7 +19,7 @@ One card at a time. Left: the card it is inspired by, with its words underneath.
 
 ## The sheet
 
-The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is kept as is, `Changed` is confirmed with changes (or new), `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Permanent, Alteration and Instant. Older pages are hidden: right-click a tab to show them.
+The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is kept as is, `Changed` is confirmed with changes (or new), `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Inscription, Alteration and Vision. Older pages are hidden: right-click a tab to show them.
 
 ## Files
 

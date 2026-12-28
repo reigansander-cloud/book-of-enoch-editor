@@ -1,7 +1,7 @@
 // Book of Enoch: the card queue. One card at a time: what it is inspired by on the left, the game's own version on the right, to keep, change or cut.
 // What you write goes to the Google Sheet through the web app in sheet/Code.gs (link and key in sheet_link.js). A card gets its row there the first time you touch it.
 'use strict';
-const $ = s => document.querySelector(s), STORE = 'enoch-queue-v2', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], OLDKIND = { Inscription: 'Permanent', Lasting: 'Permanent', Vision: 'Instant' }; // names used before 27 December, still in some rows
+const $ = s => document.querySelector(s), STORE = 'enoch-queue-v2', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], OLDKIND = { Permanent: 'Inscription', Lasting: 'Inscription', Instant: 'Vision' }; // names used before 28 December, still in some rows
 // the Hands while the cards are being written (the user's working names; the game's names come later): name, color, color of the words on it
 const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Blood', '#c9303c', '#fff'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10'], ['Neutral', '#8f939c', '#0c0c10']], ALL = 'Neutral'; // Neutral stands for every Hand at once, so it is never beside another
 const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, after: {}, touched: false };
@@ -18,12 +18,12 @@ const asIs = c => { const b = BASE.get(c.ID); return !!b && [...FIELDS, 'Kind'].
 const YES = s => s === 'Good' || s === 'Changed'; // Good: kept as it was. Changed: confirmed with something changed, or new
 const card = id => { const c = { ...BASE.get(id), ...S.rows.get(id)?.v, ...S.drafts[id] }; if (!(parseFloat(c.Place) > 0)) c.Place = BASE.get(id)?.Place || '999999'; c.Hand = handsOf(c).join(', '); c.Kind = OLDKIND[c.Kind] || c.Kind; return c; };
 const done = c => YES(c.Status) || c.Status === 'Delete', isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
-/** What still has to be filled in before a card can be confirmed. Only a Permanent has a value, and those that came without one can stay so. */
-const lacking = c => [...(c.Kind === 'Permanent' && !(BASE.get(c.ID)?.Kind === 'Permanent' && !BASE.get(c.ID).Value) ? ['Value'] : []), 'Cost', 'Kind', 'Hand'].filter(h => !String(c[h] ?? '').trim()).map(h => h === 'Kind' ? 'Type' : h);
+/** What still has to be filled in before a card can be confirmed. Only an Inscription has a value, and those that came without one can stay so. */
+const lacking = c => [...(c.Kind === 'Inscription' && !(BASE.get(c.ID)?.Kind === 'Inscription' && !BASE.get(c.ID).Value) ? ['Value'] : []), 'Cost', 'Kind', 'Hand'].filter(h => !String(c[h] ?? '').trim()).map(h => h === 'Kind' ? 'Type' : h);
 const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const c = card(S.at), same = asIs(c), l = same ? [] : lacking(c), t = $('#mine .take'); if (b.dataset.same !== String(same)) { b.dataset.same = same; b.classList.toggle('keep', same); b.innerHTML = SVG(ICON[same ? 'keep' : 'yes'], 28); } b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : same ? 'Good as is (Ctrl+Enter)' : 'Confirm your changes (Ctrl+Enter)'; b.setAttribute('aria-label', b.title); if (t) t.disabled = same; };
-/** The value from 1 to 10 that the fewest confirmed Permanents have; the highest of them on a tie. Shown dim in an empty value box. */
-function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (YES(c.Status) && c.Kind === 'Permanent' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
-const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = card(S.at)?.Kind !== 'Permanent' ? '' : leastUsed(all().filter(x => x.done).map(x => card(x.id))); };
+/** The value from 1 to 10 that the fewest confirmed Inscriptions have; the highest of them on a tie. Shown dim in an empty value box. */
+function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (YES(c.Status) && c.Kind === 'Inscription' && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
+const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = card(S.at)?.Kind !== 'Inscription' ? '' : leastUsed(all().filter(x => x.done).map(x => card(x.id))); };
 let _all = null; const stale = () => { _all = null; }, seen = new Set(); // seen: finished since the page was opened, so the back button still reaches them
 /** Every card there was to go through, finished or not, in the queue's order. */
 function all() { return _all ||= [...new Set([...[...BASE.keys()].filter(id => MORE.get(id).why.length || S.rows.has(id)), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
@@ -119,8 +119,8 @@ function right() {
   const c = card(id), w = el('div', 'write'), field = (h, name, tag = 'input', cls = '', ph = '') => { const l = el('label', 'fl'), i = el(tag, cls); l.append(el('span', '', name), i); i.value = c[h] ?? ''; i.placeholder = ph; i.dataset.h = h; i.autocomplete = 'off'; i.oninput = () => set(id, { [h]: i.value }); return l; };
   if (done(c)) w.append(el('div', 'state ' + (YES(c.Status) ? 'Good' : c.Status), YES(c.Status) ? (c.Status === 'Good' ? 'Kept as is. You can still change it.' : 'Confirmed, with your changes. You can still change it.') : 'Marked delete. Confirm it or circle back to keep it.'));
   const why = (MORE.get(id)?.why || []).map(r => r === 'source' ? 'From ' + (FROM?.cards[id]?.game || 'another game') : r); if (why.length) w.append(el('div', 'why', why.join(' · ')));
-  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = c.Kind === 'Instant'; const co = field('Cost', 'Cost', 'input', 'cost'); co.querySelector('input').inputMode = 'numeric'; a.append(v, co, n);
-  const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') { v.hidden = i.value === 'Instant'; hint(); } }; x.append(el('span', '', name), i); return x; };
+  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = c.Kind === 'Vision'; const co = field('Cost', 'Cost', 'input', 'cost'); co.querySelector('input').inputMode = 'numeric'; a.append(v, co, n);
+  const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') { v.hidden = i.value === 'Vision'; hint(); } }; x.append(el('span', '', name), i); return x; };
   b.append(pick('Kind', Q.kinds.map(k => [k, k]), 'Type'), handBox(id));
   const t = el('button', 'take'); t.type = 'button'; t.title = 'Back to how it was before your changes'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.revert); t.hidden = isNew(id); t.onclick = () => revert(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
   const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 3; w.append(a, b, x, y, aside(id));
@@ -149,7 +149,7 @@ function finish(status) {
 }
 function addNew() {
   const id = S.at, l = order(), i = id ? spot(id) : l.length, c = id ? card(id) : null; if (id && isNew(id) && blank(c)) { $('#mine .name').focus(); return; } const lo = l[i - 1]?.at ?? 0, hi = id ? l[i].at : lo + 2, to = 'NEW-' + Date.now().toString(36).toUpperCase();
-  S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Permanent', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
+  S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Inscription', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
 }
 
 // ----- notes: tabs to write anything in. They are rows of the sheet's Words page (ID, Name, Text, Place, Status) -----------------------------
