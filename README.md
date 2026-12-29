@@ -4,12 +4,13 @@
 
 **Sheet:** "Book of Enoch: Content", https://docs.google.com/spreadsheets/d/1_ZZe1wuTrL5pIIkLGX0e3bgVyGp5TAPoJ93rmQeFOIo/edit
 
-One card at a time, 910 in all. Left: the card as the game draws it, which follows what you write, with what its words mean underneath. Right: what is written on it, to keep, change or cut. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
+Every card in the game, by Hand. Everything saves a moment after you stop typing.
 
 - **Start page:** a tile for each Hand, and one for all cards. The search looks through every card.
 - **A Hand:** its cards by Gold cost. Click one to write in it; beside the list stands the card as the game draws it. **Changed** shows only what differs from the game.
 - **An open card:** back to how it is in the game, delete (undo, or put it back from the bin on the start page), close (Esc). It saves by itself.
-- **Under the top bar:** how many confirmed cards each Hand has.
+- **Small + beside Hand:** gives the card another Hand ("Greed, Blood" in the sheet). **Neutral** stands for every Hand at once.
+- **Notes:** a popup with tabs to write anything in, kept on the sheet’s `Words` page; a deleted note is only marked `Delete` there.
 
 ## The sheet
 
