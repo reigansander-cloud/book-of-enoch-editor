@@ -3,11 +3,12 @@
 'use strict';
 const $ = s => document.querySelector(s), STORE = 'enoch-queue-v3', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], VALUED = new Set(['Weapon', 'Armor', 'Curio']); // (an Enchantment and a Vision have no value)
 // the Hands while the cards are being written (the user's working names; the game's names come later): name, color, color of the words on it
-const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Blood', '#c9303c', '#fff'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10'], ['Neutral', '#8f939c', '#0c0c10']], ALL = 'Neutral'; // Neutral stands for every Hand at once, so it is never beside another
+// (a Hand made in the editor is a row of the sheet's Hands page, and comes after these)
+const OWN = [['Savage', '#2f9e4f', '#fff'], ['Blood', '#c9303c', '#fff'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10'], ['Neutral', '#8f939c', '#0c0c10']], ALL = 'Neutral', HANDS = [...OWN], COLOR = new Map(OWN.map(h => [h[0], h])); // Neutral stands for every Hand at once, so it is never beside another
 const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, find: '', order: null, touched: false };
 const SVG = (d, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = { cards: '<rect x="3" y="5" width="11" height="16" rx="2"/><path d="M10 2h8a3 3 0 0 1 3 3v11"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', next: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', keep: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
-  later: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>', revert: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>' };
+  later: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>', pen: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2 2 22l5.8-1.8Z"/><path d="m15 5 4 4"/>', revert: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>' };
 function el(t, c, text) { const e = document.createElement(t); if (c) e.className = c; if (text != null) e.textContent = text; return e; }
 
 // ----- the cards: the queue as it begins, the sheet's rows on top, and what isn't saved yet on top of that ---------------------
@@ -50,8 +51,8 @@ async function reload() {
   if (!S.url) { conn('bad', 'Not linked'); return; } conn('busy', 'Loading');
   try {
     const j = await api(), t = j.tabs.Cards; if (!t || !t.headers.includes('Place')) throw new Error('The sheet has not been set up for this editor yet.');
-    rows(t); notesFrom(j.tabs.Words); S.rev = j.rev; keep('queue-v3', table()); conn('ok', 'Saved'); if (!typing()) render(true); else hud();
-  } catch (e) { conn('bad', 'Can’t reach the sheet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. What you write is kept here until it can.' : e.message, true); }
+    handsFrom(j.tabs.Hands); rows(t); notesFrom(j.tabs.Words); S.rev = j.rev; keep('queue-v3', table()); conn('ok', 'Saved'); if (!typing()) render(true); else hud();
+  } catch (e) { if (S.rev == null) { S.rev = 0; if (!typing()) render(true); } conn('bad', 'Can’t reach the sheet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. What you write is kept here until it can.' : e.message, true); }
 }
 /** What has to go to the sheet. A new card nobody wrote in stays here. */
 const dirty = () => Object.keys(S.drafts).filter(id => S.rows.has(id) || !isNew(id) || !blank(card(id)));
@@ -69,7 +70,7 @@ async function save() {
 }
 let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
-  const c = $('#conn'); if (!c) return; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
+  const c = $('#conn'); if (!c) return; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length || handsDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
   const n = $('#changed'), h = here()[0] || 'All cards'; if (n) n.textContent = cardsNow().filter(x => changed(x) && inHand(x, h)).length;
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
@@ -92,18 +93,18 @@ function words(t, box) {
 }
 
 // ----- where you are, and the page -----------------------------------------------------------------------------------------------------
-const COLOR = new Map(HANDS.map(h => [h[0], h])), here = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), go = (...p) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
+const here = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), go = (...p) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
 const live = c => c.Status !== 'Delete', changed = c => live(c) && !asIs(c), inHand = (c, h) => h === 'All cards' || handsOf(c).includes(h);
 const allIds = () => _all ||= [...new Set([...BASE.keys(), ...S.rows.keys(), ...Object.keys(S.drafts)])], cardsNow = () => allIds().map(card), typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 function ib(icon, title, f, text) { const b = el('button', text ? 'btn ic' : 'ib'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = SVG(ICON[icon], text ? 16 : 20); if (text) b.append(text); b.onclick = f; return b; }
 function render(stay) {
-  const p = here(), h = p[0], page = $('#page'), y = stay ? page.scrollTop : 0, home = !h && !S.find.trim(); if (h && h !== 'All cards' && h !== 'Deleted' && !COLOR.has(h)) return go();
-  $('#back').hidden = home; $('#title').textContent = home ? 'Book of Enoch' : h || 'All cards'; $('#new').hidden = h === 'Deleted'; $('#bin').hidden = !!h; page.replaceChildren(); page.classList.toggle('home', home);
+  const p = here(), h = p[0], page = $('#page'), y = stay ? page.scrollTop : 0, home = !h && !S.find.trim(); if (h && h !== 'All cards' && h !== 'Deleted' && !COLOR.has(h)) { if (S.rev == null && S.url) { $('#title').textContent = h; return; } return go(); } // (it may be a Hand that the sheet is yet to tell of)
+  $('#back').hidden = home; $('#title').textContent = home ? 'Book of Enoch' : h || 'All cards'; $('#new').hidden = h === 'Deleted'; $('#bin').hidden = !!h; $('#pen').hidden = !madeHand(h); page.replaceChildren(); page.classList.toggle('home', home);
   if (home) hub(page); else list(page, h || 'All cards', p[1] === 'Changed'); page.scrollTop = y; hud(); side();
 }
 function hub(page) {
   const l = cardsNow().filter(live), box = el('div', 'hub'), tile = (name, n, color, ink) => { const b = el('button', 'tile'); b.type = 'button'; const i = el('span', 'sw'); if (color) { i.style.background = color; i.style.color = ink; } i.innerHTML = SVG(ICON.cards, 30); b.append(i, el('b', '', name), el('small', '', n.toLocaleString('en-GB') + ' cards')); b.onclick = () => go(name); return b; };
-  const wide = tile('All cards', l.length); wide.classList.add('wide'); const g = el('div', 'tiles'); for (const [n, c, i] of HANDS) g.append(tile(n, l.filter(x => inHand(x, n)).length, c, i)); box.append(wide, g); page.append(box);
+  const wide = tile('All cards', l.length); wide.classList.add('wide'); const g = el('div', 'tiles'); for (const [n, c, i] of HANDS) g.append(tile(n, l.filter(x => inHand(x, n)).length, c, i)); const add = el('button', 'tile add'), sw = el('span', 'sw'); add.type = 'button'; sw.innerHTML = SVG(ICON.plus, 30); add.append(sw, el('b', '', 'New Hand')); add.onclick = () => openHand(); g.append(add); box.append(wide, g); page.append(box);
 }
 /** By Gold cost, then by name. The order is made when you come to a page and holds still while you work there; a card you add goes on top. */
 function ordered(key, l) {
@@ -135,7 +136,7 @@ function side() {
 }
 
 /** A card's Hands, one drop-down each, and a small + for one more. In the sheet they stand as "Greed, Mist". */
-const handsOf = c => { const l = String(c.Hand || '').split(',').map(h => h.trim().replace(/^Spells$/, ALL).replace(/^Mist$/, 'Blood')).filter((h, i, l) => HANDS.some(x => x[0] === h) && l.indexOf(h) === i); return l.includes(ALL) ? [ALL] : l; };
+const handsOf = c => { const l = String(c.Hand || '').split(',').map(h => h.trim()).map(h => COLOR.has(h) ? h : h === 'Spells' ? ALL : h === 'Mist' ? 'Blood' : h).filter((h, i, l) => HANDS.some(x => x[0] === h) && l.indexOf(h) === i); return l.includes(ALL) ? [ALL] : l; };
 function handBox(id) {
   const x = el('div', 'fl'), box = el('div', 'handrow'); x.append(el('span', '', 'Hand'), box);
   const draw = l => {
@@ -192,20 +193,55 @@ function startNotes() {
   $('#ndel').onclick = () => { const b = $('#ndel'); if (!b.classList.contains('sure')) { b.className = 'btn sure'; b.textContent = 'Really delete?'; return; } setNote({ Status: 'Delete' }); N.at = null; drawNote(); }; $('#ndel').onblur = () => { $('#ndel').className = 'btn'; $('#ndel').textContent = 'Delete'; };
 }
 
+// ----- a new Hand: a name and a color. It is a row of the sheet's Hands page (ID, Name, Color, Place, Status) ----------------------------------
+const H = { rows: new Map(), drafts: {}, at: null, saving: false, timer: null, color: '' }, HSTORE = 'enoch-hands-v1', PAINTS = ['#23b5a6', '#e86fa8', '#5cb8f2', '#6a5ae0', '#d9551f', '#8c1f45', '#c4f04a', '#d9c9a3', '#5f6f3a', '#f2f2f5', '#3a3f4b'];
+const hand = id => ({ ...H.rows.get(id)?.v, ...H.drafts[id] }), handsDirty = () => Object.keys(H.drafts), madeHand = name => [...new Set([...H.rows.keys(), ...handsDirty()])].find(id => hand(id).Status !== 'Delete' && hand(id).Name === name);
+/** Black or white, whichever is easier to read on a color. */
+const onIt = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#0c0c10' : '#fff'; };
+function handsNow() { const l = [...new Set([...H.rows.keys(), ...handsDirty()])].map(hand).filter(h => h.Status !== 'Delete' && h.Name && !OWN.some(o => o[0] === h.Name)).sort((a, b) => parseFloat(a.Place) - parseFloat(b.Place)).map(h => { const c = /^#[0-9a-f]{6}$/i.test(h.Color) ? h.Color : '#555b66'; return [h.Name, c, onIt(c)]; }); HANDS.splice(0, HANDS.length, ...OWN, ...l); COLOR.clear(); for (const h of HANDS) COLOR.set(h[0], h); stale(); }
+function handsFrom(t) { if (t?.headers.includes('Color')) { H.rows = new Map(t.rows.map(r => { const v = {}; t.headers.forEach((h, i) => { if (h) v[h] = r.cells[i] ?? ''; }); return [v.ID, { row: r.row, v }]; }).filter(x => x[0])); keep('hands-v1', t); } handsNow(); }
+function setHand(id, v) { Object.assign(H.drafts[id] ||= {}, v); try { localStorage.setItem(HSTORE, JSON.stringify(H.drafts)); } catch (e) { /* the sheet still gets it */ } handsNow(); hud(); saveHands(); }
+async function saveHands() {
+  const ids = handsDirty(); if (!ids.length || H.saving || !S.url) return hud(); H.saving = true; clearTimeout(H.timer); let bad = null; const edits = ids.map(id => ({ tab: 'Hands', ref: id, row: H.rows.get(id)?.row || 0, match: { column: 'ID', value: id }, values: { Status: 'Changed', ...H.drafts[id], ID: id } }));
+  try {
+    const j = await api({ edits }); for (const r of j.results) { if (!r.ok) { bad = new Error(r.error); continue; } const sent = edits.find(e => e.ref === r.ref).values, d = H.drafts[r.ref]; H.rows.set(r.ref, { row: r.row, v: { ...H.rows.get(r.ref)?.v, ...sent } }); for (const h in d) if (String(d[h]) === String(sent[h])) delete d[h]; if (!Object.keys(d).length) delete H.drafts[r.ref]; }
+    if (j.rev) S.rev = Math.max(S.rev || 0, j.rev); localStorage.setItem(HSTORE, JSON.stringify(H.drafts)); const heads = ['ID', 'Name', 'Color', 'Place', 'Status']; keep('hands-v1', { headers: heads, rows: [...H.rows.values()].map(r => ({ row: r.row, cells: heads.map(h => r.v[h] ?? '') })) }); if (bad) throw bad; if (_conn[0] === 'bad') conn('ok', 'Saved');
+  } catch (e) { bad = e; conn('bad', 'Not saved yet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. The Hand is kept here, and saved when it can be.' : e.message, true); H.timer = setTimeout(saveHands, 15000); } finally { H.saving = false; hud(); if (!bad && handsDirty().length) saveHands(); }
+}
+function startHands() {
+  const box = el('dialog'); box.id = 'hand'; box.setAttribute('aria-labelledby', 'htitle'); box.innerHTML = `<form><h3 id="htitle"></h3><div class="hmake"><div><div class="f"><label for="hname">Name</label><input type="text" id="hname" autocomplete="off" maxlength="30"></div><div class="f"><label>Color</label><div id="hpaints"></div></div></div><div class="tile" id="hsee"><span class="sw">${SVG(ICON.cards, 30)}</span><b></b></div></div><div class="msg bad" id="hmsg"></div><div class="actions"><button class="btn" id="hdel" type="button">Delete</button><button class="btn" id="hno" type="button">Cancel</button><button class="btn primary" id="hyes"></button></div></form>`; document.body.append(box);
+  try { H.drafts = JSON.parse(localStorage.getItem(HSTORE) || '{}') || {}; } catch (e) { /* first visit */ } $('#hno').onclick = () => box.close(); $('#hname').oninput = () => { $('#hmsg').textContent = ''; seeHand(); }; box.querySelector('form').onsubmit = e => { e.preventDefault(); takeHand(); };
+  $('#hdel').onclick = () => { const id = H.at, was = hand(id); box.close(); setHand(id, { Status: 'Delete' }); go(); toast(was.Name + ' is deleted.', false, () => { setHand(id, { Status: 'Changed' }); render(true); }); };
+}
+function seeHand() { const s = $('#hsee .sw'); s.style.background = H.color; s.style.color = onIt(H.color); $('#hsee b').textContent = $('#hname').value.trim() || 'Name'; for (const b of $('#hpaints').children) { const own = b.tagName === 'LABEL', on = own ? !PAINTS.includes(H.color) : b.dataset.c === H.color; b.classList.toggle('on', on); if (own) { b.style.background = on ? H.color : ''; b.style.color = on ? onIt(H.color) : ''; } else b.setAttribute('aria-pressed', on); } }
+/** id: the Hand to change; none: a new one. */
+function openHand(id = null) {
+  const c = id ? hand(id) : {}, full = id && cardsNow().some(x => live(x) && inHand(x, c.Name)); H.at = id; H.color = c.Color || PAINTS.find(p => !HANDS.some(h => h[1] === p)) || PAINTS[0]; $('#htitle').textContent = id ? 'Change this Hand' : 'New Hand'; $('#hyes').textContent = id ? 'Save' : 'Create'; $('#hname').value = c.Name || ''; $('#hmsg').textContent = ''; $('#hdel').hidden = !id; $('#hdel').disabled = !!full; $('#hdel').title = full ? 'It still has cards. Give them another Hand first.' : '';
+  const own = el('label', '', '+'), pick = el('input'); own.title = 'Any other color'; pick.type = 'color'; pick.value = H.color; pick.setAttribute('aria-label', own.title); pick.oninput = () => { H.color = pick.value; seeHand(); }; own.append(pick); $('#hpaints').replaceChildren(...PAINTS.map(p => { const b = el('button'); b.type = 'button'; b.dataset.c = p; b.style.background = p; b.setAttribute('aria-label', p); b.onclick = () => { H.color = p; seeHand(); }; return b; }), own); seeHand(); $('#hand').showModal(); $('#hname').focus();
+}
+function takeHand() {
+  const name = $('#hname').value.trim().replace(/\s+/g, ' '), id = H.at, was = id && hand(id).Name, no = m => { $('#hmsg').textContent = m; $('#hname').focus(); }; if (!name) return no('Give it a name.'); if (name.includes(',')) return no('A comma can’t be in the name.');
+  if ([...HANDS.map(h => h[0]).filter(n => n !== was), 'All cards', 'Deleted', 'None'].some(n => n.toLowerCase() === name.toLowerCase())) return no('That name is taken.');
+  const mine = was && was !== name ? cardsNow().filter(c => handsOf(c).includes(was)) : []; $('#hand').close();
+  if (id) setHand(id, { Name: name, Color: H.color }); else setHand('H-' + Date.now().toString(36).toUpperCase(), { Name: name, Color: H.color, Place: String(Math.max(0, ...[...H.rows.keys(), ...handsDirty()].map(x => parseFloat(hand(x).Place) || 0)) + 1), Status: 'Changed' });
+  for (const c of mine) set(c.ID, { Hand: c.Hand.split(', ').map(h => h === was ? name : h).join(', '), Status: c.Status }); // (its cards go by its new name)
+  if (name === was) render(true); else go(name);
+}
+
 // ----- settings, and starting -----------------------------------------------------------------------------------------------------------------
 function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = ''; $('#setup').showModal(); }
 async function start() {
   // the whole page is made here and not in index.html: the browser may still hold an older page for a few minutes after an update
   $('#top').innerHTML = '<div id="bar"><button class="ib" id="back" type="button" title="Back"></button><h1 id="title"></h1><label id="search"><input id="find" type="search" placeholder="Search" aria-label="Search the cards" autocomplete="off"></label><span id="conn"></span></div>'; $('main').replaceWith(Object.assign(el('main'), { id: 'page' })); const bar = $('#bar');
-  bar.append(Object.assign(ib('no', 'Deleted cards', () => go('Deleted')), { id: 'bin' }), Object.assign(ib('plus', 'New card', addNew, 'New card'), { id: 'new' })); const nb = el('button', 'btn', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; bar.append(nb, ib('gear', 'Settings', openSetup)); $('#search').insertAdjacentHTML('afterbegin', SVG(ICON.search, 16)); $('#back').innerHTML = SVG(ICON.back); $('#back').setAttribute('aria-label', 'Back');
-  loadStore(); startNotes(); $('#back').onclick = () => { if (S.find) { S.find = $('#find').value = ''; S.order = null; if (!here().length) return render(); } go(); }; let ft; $('#find').oninput = () => { clearTimeout(ft); ft = setTimeout(() => { S.find = $('#find').value; S.at = null; render(); }, 120); };
+  bar.append(Object.assign(ib('pen', 'Change this Hand', () => openHand(madeHand(here()[0]))), { id: 'pen' }), Object.assign(ib('no', 'Deleted cards', () => go('Deleted')), { id: 'bin' }), Object.assign(ib('plus', 'New card', addNew, 'New card'), { id: 'new' })); const nb = el('button', 'btn', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; bar.append(nb, ib('gear', 'Settings', openSetup)); $('#search').insertAdjacentHTML('afterbegin', SVG(ICON.search, 16)); $('#back').innerHTML = SVG(ICON.back); $('#back').setAttribute('aria-label', 'Back');
+  loadStore(); startNotes(); startHands(); $('#back').onclick = () => { if (S.find) { S.find = $('#find').value = ''; S.order = null; if (!here().length) return render(); } go(); }; let ft; $('#find').oninput = () => { clearTimeout(ft); ft = setTimeout(() => { S.find = $('#find').value; S.at = null; render(); }, 120); };
   addEventListener('hashchange', () => { if (!S.keep) S.at = null; S.order = null; render(); if (S.keep) { S.keep = false; $('.entry.edit .name')?.focus(); } }); if (window.SHEET_LINK?.sheet) $('#toSheet').href = window.SHEET_LINK.sheet; else $('#toSheet').hidden = true;
   $('#setClose').onclick = () => $('#setup').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } keepDrafts(); await reload(); $('#setMsg').textContent = _conn[1]; };
-  document.addEventListener('keydown', e => { if ($('#setup').open) return; const k = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey; if ($('#notes').open) { if (cmd && k === 's') { e.preventDefault(); saveNotes(); } return; } if (cmd && k === 's') { e.preventDefault(); save(); } else if (cmd && k === 'f') { e.preventDefault(); $('#find').select(); } else if (k === 'escape' && S.at) { document.activeElement?.blur(); open_(null); } });
-  const [t, nt] = await Promise.all([kept('queue-v3'), kept('notes-v1')]); notesFrom(nt); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); render();
-  await reload(); if (dirty().length) save(); if (notesDirty().length) saveNotes();
+  document.addEventListener('keydown', e => { if ($('#setup').open || $('#hand').open) return; const k = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey; if ($('#notes').open) { if (cmd && k === 's') { e.preventDefault(); saveNotes(); } return; } if (cmd && k === 's') { e.preventDefault(); save(); } else if (cmd && k === 'f') { e.preventDefault(); $('#find').select(); } else if (k === 'escape' && S.at) { document.activeElement?.blur(); open_(null); } });
+  const [t, nt, ht] = await Promise.all([kept('queue-v3'), kept('notes-v1'), kept('hands-v1')]); handsFrom(ht); notesFrom(nt); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); render();
+  await reload(); if (dirty().length) save(); if (notesDirty().length) saveNotes(); saveHands();
   // stay in step with the sheet: a small question every 20 seconds, and everything again only when something in it has changed
-  const look = async () => { if (!S.url || S.saving || dirty().length || N.saving || notesDirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
-  addEventListener('beforeunload', () => { if (dirty().length || notesDirty().length) { _leaving = true; save(); saveNotes(); } });
+  const look = async () => { if (!S.url || S.saving || dirty().length || N.saving || notesDirty().length || H.saving || handsDirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
+  addEventListener('beforeunload', () => { if (dirty().length || notesDirty().length || handsDirty().length) { _leaving = true; save(); saveNotes(); saveHands(); } });
 }
 document.addEventListener('DOMContentLoaded', start);

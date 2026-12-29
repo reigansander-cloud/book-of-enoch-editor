@@ -8,6 +8,7 @@ Every card in the game, by Hand. Everything saves a moment after you stop typing
 
 - **Start page:** a tile for each Hand, and one for all cards. The search looks through every card.
 - **A Hand:** its cards by Gold cost. Click one to write in it; beside the list stands the card as the game draws it. **Changed** shows only what differs from the game.
+- **New Hand:** the last tile of the start page: a name and a color. It is kept on the sheet’s `Hands` page. The pencil at the top of its page changes it (its cards go along) or, once it has no cards, deletes it. The game’s own Hands can’t be changed here.
 - **An open card:** back to how it is in the game, delete (undo, or put it back from the bin on the start page), close (Esc). It saves by itself.
 - **Small + beside Hand:** gives the card another Hand ("Greed, Blood" in the sheet). **Neutral** stands for every Hand at once.
 - **Notes:** a popup with tabs to write anything in, kept on the sheet’s `Words` page; a deleted note is only marked `Delete` there.
