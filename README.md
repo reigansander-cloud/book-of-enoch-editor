@@ -1,4 +1,4 @@
-# Book of Enoch: card queue
+# Book of Enoch: card editor
 
 **Live:** https://reigansander-cloud.github.io/book-of-enoch-editor/
 
@@ -6,16 +6,14 @@
 
 One card at a time, 910 in all. Left: the card as the game draws it, which follows what you write, with what its words mean underneath. Right: what is written on it, to keep, change or cut. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
 
-- **Thumbs up:** good as is. As soon as you change something it becomes a **check mark:** confirm your changes. Ctrl+Enter does either. **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
-- **Curved arrow:** puts the card back to how it was before you changed anything here.
-- **Small + beside Hand:** gives the card another Hand ("Greed, Mist" in the sheet). It counts for each of them. **Neutral** stands for every Hand at once, and counts in all of them.
-- **Notes:** opens a popup with tabs to write anything in. They are kept on the sheet’s `Words` page; a deleted note is only marked `Delete` there.
-- **Top bar:** back, forward (only on a finished card), progress, a new card just before this one, settings.
+- **Start page:** a tile for each Hand, and one for all cards. The search looks through every card.
+- **A Hand:** its cards by Gold cost. Click one to write in it; beside the list stands the card as the game draws it. **Changed** shows only what differs from the game.
+- **An open card:** back to how it is in the game, delete (undo, or put it back from the bin on the start page), close (Esc). It saves by itself.
 - **Under the top bar:** how many confirmed cards each Hand has.
 
 ## The sheet
 
-The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is kept as is, `Changed` is confirmed with changes (or new), `Delete` is to be cut, `Update` is not finished. `Place` is its place in the queue. Types are Weapon, Armor, Curio, Enchantment and Vision; the last two have no value. Older pages are hidden (the cards before 28 December are on `Cards until 28 December`): right-click a tab to show them.
+The `Cards` page gets a row the first time a card is touched. `Status`: `Good` is kept as is, `Changed` is confirmed with changes (or new), `Delete` is to be cut, `Update` is not finished. `Place` is its place in the list. Types are Weapon, Armor, Curio, Enchantment and Vision; the last two have no value. Older pages are hidden (the cards before 28 December are on `Cards until 28 December`): right-click a tab to show them.
 
 ## Files
 

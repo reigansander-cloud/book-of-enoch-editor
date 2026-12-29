@@ -1,12 +1,12 @@
-// Book of Enoch: the card queue. One card at a time: as the game draws it on the left, what is written on it on the right, to keep, change or cut.
-// What you write goes to the Google Sheet through the web app in sheet/Code.gs (link and key in sheet_link.js). A card gets its row there the first time you touch it.
+// Book of Enoch: the content editor. Choose a Hand, click a card, write. Beside it stands the card as the game draws it.
+// What you write goes to the Google Sheet through the web app in sheet/Code.gs (link and key in sheet_link.js). A card gets its row there the first time you change it.
 'use strict';
 const $ = s => document.querySelector(s), STORE = 'enoch-queue-v3', BOX = 'enoch-editor', Q = window.QUEUE, CLAR = 'Mechanical clarifications', FIELDS = ['Name', 'Value', 'Cost', 'Text', CLAR], VALUED = new Set(['Weapon', 'Armor', 'Curio']); // (an Enchantment and a Vision have no value)
 // the Hands while the cards are being written (the user's working names; the game's names come later): name, color, color of the words on it
 const HANDS = [['Savage', '#2f9e4f', '#fff'], ['Blood', '#c9303c', '#fff'], ['Echo', '#2748a8', '#fff'], ['Grave', '#7d43bd', '#fff'], ['Greed', '#f6dc2e', '#0c0c10'], ['Pride', '#b07a35', '#fff'], ['Growth', '#a5e887', '#0c0c10'], ['Motion', '#f28a26', '#0c0c10'], ['Neutral', '#8f939c', '#0c0c10']], ALL = 'Neutral'; // Neutral stands for every Hand at once, so it is never beside another
-const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, after: {}, touched: false };
+const S = { url: '', key: '', headers: [], rows: new Map(), drafts: {}, saving: false, rev: null, at: null, find: '', order: null, touched: false };
 const SVG = (d, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON = { back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', next: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', keep: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+const ICON = { cards: '<rect x="3" y="5" width="11" height="16" rx="2"/><path d="M10 2h8a3 3 0 0 1 3 3v11"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', next: '<path d="m12 5 7 7-7 7"/><path d="M5 12h14"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', keep: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', yes: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   later: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>', revert: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>' };
 function el(t, c, text) { const e = document.createElement(t); if (c) e.className = c; if (text != null) e.textContent = text; return e; }
 
@@ -17,20 +17,18 @@ const END = '(?:s|d|ed|ped|ing|es)?', ANY = w => w.replace(/^(Fresh|In|Adjacent|
 const asIs = c => { const b = BASE.get(c.ID); return !!b && [...FIELDS, 'Kind'].every(h => String(c[h] ?? '').trim() === b[h].trim()) && handsOf(c).join() === handsOf(b).join(); };
 const YES = s => s === 'Good' || s === 'Changed'; // Good: kept as it was. Changed: confirmed with something changed, or new
 const card = id => { const c = { ...BASE.get(id), ...S.rows.get(id)?.v, ...S.drafts[id] }; if (!(parseFloat(c.Place) > 0)) c.Place = BASE.get(id)?.Place || '999999'; c.Hand = handsOf(c).join(', '); return c; };
-const done = c => YES(c.Status) || c.Status === 'Delete', isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
+const isNew = id => !BASE.has(id), blank = c => !FIELDS.some(h => String(c[h] ?? '').trim());
 /** What still has to be filled in before a card can be confirmed. Only a Weapon, Armor or Curio has a value. */
 const lacking = c => [...(VALUED.has(c.Kind) ? ['Value'] : []), 'Cost', 'Kind', 'Hand'].filter(h => !String(c[h] ?? '').trim()).map(h => h === 'Kind' ? 'Type' : h);
-const lock = () => { const b = $('#acts .yes'); if (!b || !S.at) return; const c = card(S.at), same = asIs(c), l = same ? [] : lacking(c), t = $('#mine .take'); if (b.dataset.same !== String(same)) { b.dataset.same = same; b.classList.toggle('keep', same); b.innerHTML = SVG(ICON[same ? 'keep' : 'yes'], 28); } b.disabled = l.length > 0; b.title = l.length ? 'Still needed: ' + l.join(', ') : same ? 'Good as is (Ctrl+Enter)' : 'Confirm your changes (Ctrl+Enter)'; b.setAttribute('aria-label', b.title); if (t) t.disabled = same; };
-/** The value from 1 to 10 that the fewest confirmed cards have; the highest of them on a tie. Shown dim in an empty value box. */
-function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (YES(c.Status) && VALUED.has(c.Kind) && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
-const hint = () => { const i = $('#mine .value'); if (i) i.placeholder = !VALUED.has(card(S.at)?.Kind) ? '' : leastUsed(all().filter(x => x.done).map(x => card(x.id))); };
-let _all = null; const stale = () => { _all = null; }, seen = new Set(); // seen: finished since the page was opened, so the back button still reaches them
-/** Every card there was to go through, finished or not, in the queue's order. */
-function all() { return _all ||= [...new Set([...BASE.keys(), ...S.rows.keys(), ...Object.keys(S.drafts)])].map((id, i) => { const c = card(id); return { id, at: parseFloat(c.Place), i, done: done(c) }; }).sort((a, b) => a.at - b.at || a.i - b.i); }
-/** What the queue shows: only what is left. */
-const order = () => all().filter(x => !x.done || x.id === S.at || seen.has(x.id));
-const front = () => order().find(x => !x.done)?.id ?? null, spot = id => order().findIndex(x => x.id === id);
-function set(id, values) { const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id), Status: 'Update' }, { ...d }); Object.assign(d, values); if (!('Status' in values) && YES(card(id).Status)) d.Status = asIs(card(id)) ? 'Good' : 'Changed'; if ('Place' in values || 'Status' in values) stale(); S.touched = true; keepDrafts(); hud(); if (id === S.at) left(); later(); }
+/** What the sheet says of it: as it is in the game, changed, or not finished yet. */
+const statusOf = c => asIs(c) ? 'Good' : lacking(c).length || !BASE.has(c.ID) && blank(c) ? 'Update' : 'Changed';
+/** The value from 1 to 10 that the fewest cards have; the highest of them on a tie. Shown dim in an empty value box. */
+function leastUsed(cards) { const n = Array(11).fill(0); for (const c of cards) { const v = Number(String(c.Value ?? '').trim() || NaN); if (VALUED.has(c.Kind) && v >= 1 && v <= 10 && v % 1 === 0) n[v]++; } let best = 10; for (let v = 9; v >= 1; v--) if (n[v] < n[best]) best = v; return best; }
+let _all = null; const stale = () => { _all = null; };
+function set(id, values) {
+  const d = S.drafts[id] ||= {}; if (!S.rows.has(id)) Object.assign(d, { ...BASE.get(id) }, { ...d }); Object.assign(d, values); if (!('Status' in values)) d.Status = statusOf(card(id)); stale(); S.touched = true; keepDrafts(); hud(); later();
+  if (id === S.at) { side(); const t = $('.entry.edit .take'); if (t) t.disabled = asIs(card(id)); }
+}
 
 // ----- keeping things in this browser ------------------------------------------------------------------------------------------
 function loadStore() { let st = {}; try { st = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { /* first visit */ } const L = window.SHEET_LINK || {}; S.url = st.url || L.url || ''; S.key = st.key || L.key || ''; S.drafts = st.drafts || {}; }
@@ -52,7 +50,7 @@ async function reload() {
   if (!S.url) { conn('bad', 'Not linked'); return; } conn('busy', 'Loading');
   try {
     const j = await api(), t = j.tabs.Cards; if (!t || !t.headers.includes('Place')) throw new Error('The sheet has not been set up for this editor yet.');
-    const was = S.at, first = was === front(); rows(t); notesFrom(j.tabs.Words); S.rev = j.rev; keep('queue-v3', table()); conn('ok', 'Saved'); if (!S.touched || !was) show(first || !was ? front() : was); else hud();
+    rows(t); notesFrom(j.tabs.Words); S.rev = j.rev; keep('queue-v3', table()); conn('ok', 'Saved'); if (!typing()) render(true); else hud();
   } catch (e) { conn('bad', 'Can’t reach the sheet'); toast(/fetch/i.test(e.message) ? 'Can’t reach the sheet. What you write is kept here until it can.' : e.message, true); }
 }
 /** What has to go to the sheet. A new card nobody wrote in stays here. */
@@ -71,14 +69,12 @@ async function save() {
 }
 let _conn = ['busy', 'Loading']; function conn(c, t) { _conn = [c, t]; hud(); }
 function hud() {
-  const c = $('#conn'), l = all(), n = l.filter(x => x.done).length, gone = l.filter(x => card(x.id).Status === 'Delete').length; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
-  $('#count').innerHTML = `${(l.length - n).toLocaleString('en-GB')} <small>left</small>`; $('#count').title = $('#track').title = `${(n - gone).toLocaleString('en-GB')} confirmed, ${gone.toLocaleString('en-GB')} marked delete, ${(l.length - n).toLocaleString('en-GB')} to go`; $('#fill').style.width = n / l.length * 100 + '%'; if (n) $('#fill').style.minWidth = '4px';
-  const use = {}; for (const x of l) { const q = card(x.id); if (YES(q.Status)) for (const h of q.Hand === ALL ? HANDS.map(h => h[0]) : q.Hand ? handsOf(q) : ['']) use[h] = (use[h] || 0) + 1; } const box = $('#hands'); if (box) for (const s of box.children) { const k = use[s.dataset.hand] || 0; s.lastChild.textContent = k.toLocaleString('en-GB'); if (!s.dataset.hand) s.hidden = !k; }
-  lock(); hint(); const i = S.at ? spot(S.at) : order().length; $('#back').disabled = i <= 0; $('#next').hidden = !S.at || S.at === front();
+  const c = $('#conn'); if (!c) return; c.className = _conn[0]; c.textContent = _conn[0] === 'ok' && (dirty().length || notesDirty().length) ? 'Writing' : _conn[1]; $('#nconn').textContent = c.textContent;
+  const n = $('#changed'), h = here()[0] || 'All cards'; if (n) n.textContent = cardsNow().filter(x => changed(x) && inHand(x, h)).length;
 }
 let _tt; function toast(m, bad, undo) { const t = $('#toast'); t.replaceChildren(el('span', '', m)); if (undo) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = () => { t.className = ''; undo(); }; t.append(b); } t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(_tt); _tt = setTimeout(() => { t.className = ''; }, undo ? 8000 : 4200); }
 
-// ----- the left half: the card as the game draws it, and what its words mean. It follows what is written on the right -----------------------
+// ----- the card as the game draws it --------------------------------------------------------------------------------------------
 const RIM = { Weapon: '#ff5650', Armor: '#58a6ff', Curio: '#f5c044' }, ICONS = 'art/icons/', sign = (n, c = '') => { const i = el('img', c); i.src = ICONS + n + '.webp'; i.alt = ''; return i; };
 // which signs stand along the foot of a card, and which words have a sign: the same lists as in the game (CardNode.cs and Look.cs)
 const DOES = [[/\bDamage [^.;]*? by (\d+)/, 'scrape'], [/\bDamage\b/, 'scrape'], [/\bRestore (\d+)/, 'mend'], [/\bRestore\b/, 'mend'], [/\b[Hh]eal (\d+)/, 'heal'], [/\bheal\b/, 'heal'], [/\+(\d+) value/, 'grow'], [/\b[Gg]ains? (\d+) value/, 'grow'], [/\b[Ii]lluminate [^.;]*? by (\d+)/, 'illuminate'], [/\b[Ii]lluminate\b/, 'illuminate'], [/\b[Dd]raw (\d+)/, 'deal'], [/\b[Dd]raw\b/, 'deal'], [/\bPosess\b/, 'swap'], [/\bEvade\b/, 'back'], [/\bUnshelf\b/, 'unshelve'], [/\b[Rr]eturn\b/, 'back'], [/\bCreate\b/, 'sketch'], [/\bReset\b/, 'ready'], [/\bErase\b/, 'clear'], [/\bStash\b/, 'store']];
@@ -94,12 +90,48 @@ function words(t, box) {
   const up = s => s[0].toUpperCase() + s.slice(1), put = s => { if (/^[a-z]/.test(s) && SIGNS[up(s)]) return box.append(sign(SIGNS[up(s)], 'in')); const b = el('b'); if (s.endsWith(':')) { for (const p of s.split(HEADS)) b.append(SIGNS[p] ? sign(SIGNS[p], 'in') : p); return box.append(b); } if (s === 'On Refill') { b.textContent = 'On '; return box.append(b, sign('refill', 'in')); } if (SIGNS[s] && s !== 'Stashed') return box.append(sign(SIGNS[s], 'in')); b.textContent = s; box.append(b); };
   let at = 0; for (const m of t.matchAll(KEYS)) { box.append(t.slice(at, m.index)); put(m[0]); at = m.index + m[0].length; } box.append(t.slice(at)); return box;
 }
-function left() {
-  const s = $('#from'), id = S.at; if (!id) { const d = el('div', 'none', 'Nothing left in the queue.'); s.replaceChildren(d); return; } const c = card(id), valued = VALUED.has(c.Kind), t = String(c.Text || '').trim(), v = String(c.Value ?? '').trim(), d = el('div', 'src'), k = el('div', 'card'), old = s.querySelector('.card img.pic');
+
+// ----- where you are, and the page -----------------------------------------------------------------------------------------------------
+const COLOR = new Map(HANDS.map(h => [h[0], h])), here = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), go = (...p) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
+const live = c => c.Status !== 'Delete', changed = c => live(c) && !asIs(c), inHand = (c, h) => h === 'All cards' || handsOf(c).includes(h);
+const allIds = () => _all ||= [...new Set([...BASE.keys(), ...S.rows.keys(), ...Object.keys(S.drafts)])], cardsNow = () => allIds().map(card), typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+function ib(icon, title, f, text) { const b = el('button', text ? 'btn ic' : 'ib'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = SVG(ICON[icon], text ? 16 : 20); if (text) b.append(text); b.onclick = f; return b; }
+function render(stay) {
+  const p = here(), h = p[0], page = $('#page'), y = stay ? page.scrollTop : 0, home = !h && !S.find.trim(); if (h && h !== 'All cards' && h !== 'Deleted' && !COLOR.has(h)) return go();
+  $('#back').hidden = home; $('#title').textContent = home ? 'Book of Enoch' : h || 'All cards'; $('#new').hidden = h === 'Deleted'; $('#bin').hidden = !!h; page.replaceChildren(); page.classList.toggle('home', home);
+  if (home) hub(page); else list(page, h || 'All cards', p[1] === 'Changed'); page.scrollTop = y; hud(); side();
+}
+function hub(page) {
+  const l = cardsNow().filter(live), box = el('div', 'hub'), tile = (name, n, color, ink) => { const b = el('button', 'tile'); b.type = 'button'; const i = el('span', 'sw'); if (color) { i.style.background = color; i.style.color = ink; } i.innerHTML = SVG(ICON.cards, 30); b.append(i, el('b', '', name), el('small', '', n.toLocaleString('en-GB') + ' cards')); b.onclick = () => go(name); return b; };
+  const wide = tile('All cards', l.length); wide.classList.add('wide'); const g = el('div', 'tiles'); for (const [n, c, i] of HANDS) g.append(tile(n, l.filter(x => inHand(x, n)).length, c, i)); box.append(wide, g); page.append(box);
+}
+/** By Gold cost, then by name. The order is made when you come to a page and holds still while you work there; a card you add goes on top. */
+function ordered(key, l) {
+  if (S.order?.key !== key) S.order = { key, ids: [...l].sort((a, b) => (parseFloat(a.Cost) || 0) - (parseFloat(b.Cost) || 0) || a.Name.localeCompare(b.Name)).map(c => c.ID) };
+  const has = new Set(S.order.ids), by = new Map(l.map(c => [c.ID, c])); S.order.ids.unshift(...l.map(c => c.ID).filter(i => !has.has(i))); return S.order.ids.map(i => by.get(i)).filter(Boolean);
+}
+function list(page, h, only) {
+  const gone = h === 'Deleted', q = S.find.trim().toLowerCase(), l = cardsNow().filter(c => gone ? !live(c) && (BASE.has(c.ID) || !blank(c)) : live(c) && inHand(c, h) || c.ID === S.at && live(c)), rows = el('div', 'rows'), box = el('div', 'work'), aside = el('aside'); aside.id = 'side';
+  if (!gone) { const t = el('div', 'tabs'); for (const [n, k, on, to] of [['All cards', l.length, !only, [h]], ['Changed', l.filter(changed).length, only, [h, 'Changed']]]) { const b = el('button', on ? 'on' : '', n); b.type = 'button'; const s = el('small', '', String(k)); if (n === 'Changed') { s.id = 'changed'; b.title = 'Changed here, and not in the game yet'; } b.append(s); b.onclick = () => go(...to); t.append(b); } page.append(t); }
+  const show = ordered(h + (only ? '/Changed' : ''), l).filter(c => c.ID === S.at || (!only || changed(c)) && (!q || ['Name', 'Text', 'Kind', 'ID', CLAR].some(k => String(c[k] ?? '').toLowerCase().includes(q)))); let at = 0; box.append(rows, aside); page.append(box);
+  const more = () => { rows.append(...show.slice(at, at += 60).map(c => entry(c.ID))); if (at >= show.length) return; const m = el('div', 'more', 'More…'); rows.append(m); new IntersectionObserver((x, o) => { if (!x[0].isIntersecting) return; o.disconnect(); m.remove(); more(); }, { root: page, rootMargin: '900px' }).observe(m); }; at = 0; const first = Math.max(60, show.findIndex(c => c.ID === S.at) + 20); rows.append(...show.slice(0, first).map(c => entry(c.ID))); at = first; if (at < show.length) more();
+  if (!show.length) rows.append(el('div', 'more', gone ? 'Nothing deleted.' : q ? 'Nothing matches.' : only ? 'Nothing changed: every card here is as it is in the game.' : 'Nothing here yet.'));
+}
+function entry(id) {
+  const c = card(id), on = S.at === id, e = el('div', 'entry' + (on ? ' edit' : '')); e.dataset.id = id; e.style.setProperty('--hue', COLOR.get(handsOf(c)[0])?.[1] || '#555b66'); if (on) { fields(e, id); return e; }
+  if (!isNew(id)) { const i = el('img', 'thumb'); i.loading = 'lazy'; i.alt = ''; i.src = 'art/cards/' + id + '.webp'; e.append(i); } const b = el('div', 'body'), t = el('div', 'head'); if (VALUED.has(c.Kind) && String(c.Value ?? '').trim()) { const v = el('span', 'val', c.Value); v.style.color = RIM[c.Kind]; t.append(v); }
+  t.append(el('b', '', c.Name || 'No name yet'), el('i', '', c.Kind)); if (live(c) && changed(c)) t.append(el('span', 'mark', isNew(id) ? 'New' : 'Changed')); if (String(c.Cost ?? '').trim()) { const g = el('span', 'gold', c.Cost); g.append(sign('coin')); t.append(g); } b.append(t, words(String(c.Text || '').trim() || 'No ability.', el('div', 'say'))); e.append(b);
+  if (!live(c)) { const u = ib('revert', 'Put it back', x => { x.stopPropagation(); set(id, { Status: statusOf(c) }); render(true); }, 'Put it back'); e.append(u); return e; } e.tabIndex = 0; e.onclick = () => open_(id); e.onkeydown = x => { if (x.key === 'Enter' && x.target === e) { x.preventDefault(); open_(id); } }; return e;
+}
+const redraw = id => { const o = id && document.querySelector(`.entry[data-id="${CSS.escape(id)}"]`); if (!o) return false; if (live(card(id))) o.replaceWith(entry(id)); else o.remove(); return true; };
+/** Open one card, or none. */
+function open_(id) { const was = S.at; if (was === id) return; S.at = id; if (was && isNew(was) && !S.rows.has(was) && blank(card(was))) { drop(was); document.querySelector(`.entry[data-id="${CSS.escape(was)}"]`)?.remove(); } else redraw(was); redraw(id); side(); hud(); }
+/** The card beside the list: as the game draws it, and what its words mean. It follows what you write. */
+function side() {
+  const s = $('#side'), id = S.at; if (!s) return; if (!id) { s.replaceChildren(el('div', 'none', 'Click a card to open it')); return; } const c = card(id), valued = VALUED.has(c.Kind), t = String(c.Text || '').trim(), v = String(c.Value ?? '').trim(), k = el('div', 'card'), old = s.querySelector('.card img.pic');
   k.style.setProperty('--rim', RIM[c.Kind] || '#fff'); if (!isNew(id)) { const src = 'art/cards/' + id + '.webp', i = old && old.getAttribute('src') === src ? old : el('img', 'pic'); if (i !== old) { i.alt = ''; i.src = src; } k.append(i); } if (valued && v) k.append(el('div', 'num', v)); const f = foot(c); if (f.length) { const r = el('div', 'foot'); for (const [n, much] of f) { r.append(sign(n)); if (much) r.append(el('span', '', much)); } k.append(r); }
-  const p = el('div', 'tip'), h = el('div', 'thead'), n = el('div'); if (valued && v) h.append(el('div', 'tnum', v)); n.append(el('div', 'tname', c.Name || 'No name yet'), el('div', 'ttype', [c.Kind, c.Hand].filter(Boolean).join(' · '))); h.append(n); p.append(h, words(t || 'No ability.', el('div', 'ttext'))); if (String(c.Cost ?? '').trim()) { const g = el('div', 'tcost', c.Cost); g.append(sign('coin')); p.append(g); } const both = el('div', 'both'); both.append(k, p); d.append(both);
-  const say = el('div', 'aside'); for (const [w, r, m] of WORDS) { r.lastIndex = 0; if (!r.test(t)) continue; const l = el('p'); if (SIGNS[w]) l.append(sign(SIGNS[w], 'in'), ' '); l.append(el('b', '', w + ':'), ' ' + m); say.append(l); } d.append(say); const y = s.scrollTop; s.replaceChildren(d); s.scrollTop = left.at === id ? y : 0; left.at = id;
-  const next = order()[spot(id) + 1]?.id; if (next && !isNew(next)) new Image().src = 'art/cards/' + next + '.webp';
+  const p = el('div', 'tip'), h = el('div', 'thead'), n = el('div'); if (valued && v) h.append(el('div', 'tnum', v)); n.append(el('div', 'tname', c.Name || 'No name yet'), el('div', 'ttype', [c.Kind, c.Hand].filter(Boolean).join(' · '))); h.append(n); p.append(h, words(t || 'No ability.', el('div', 'ttext'))); if (String(c.Cost ?? '').trim()) { const g = el('div', 'tcost', c.Cost); g.append(sign('coin')); p.append(g); }
+  const say = el('div', 'aside'); for (const [w, r, m] of WORDS) { r.lastIndex = 0; if (!r.test(t)) continue; const l = el('p'); if (SIGNS[w]) l.append(sign(SIGNS[w], 'in'), ' '); l.append(el('b', '', w + ':'), ' ' + m); say.append(l); } const y = s.scrollTop; s.replaceChildren(k, p, say); s.scrollTop = side.at === id ? y : 0; side.at = id;
 }
 
 /** A card's Hands, one drop-down each, and a small + for one more. In the sheet they stand as "Greed, Mist". */
@@ -117,38 +149,22 @@ function handBox(id) {
   const now = handsOf(card(id)); draw(now.length ? now : ['']); return x;
 }
 
-// ----- the right half: your version ----------------------------------------------------------------------------------------------------
-function right() {
-  const s = $('#mine'), id = S.at; s.scrollTop = 0; if (!id) { const d = el('div', 'none', 'That is every card. Well done!'); s.replaceChildren(d); return; }
-  const c = card(id), w = el('div', 'write'), field = (h, name, tag = 'input', cls = '', ph = '') => { const l = el('label', 'fl'), i = el(tag, cls); l.append(el('span', '', name), i); i.value = c[h] ?? ''; i.placeholder = ph; i.dataset.h = h; i.autocomplete = 'off'; i.oninput = () => set(id, { [h]: i.value }); return l; };
-  if (done(c)) w.append(el('div', 'state ' + (YES(c.Status) ? 'Good' : c.Status), YES(c.Status) ? (c.Status === 'Good' ? 'Kept as is. You can still change it.' : 'Confirmed, with your changes. You can still change it.') : 'Marked delete. Confirm it or circle back to keep it.'));
-  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); v.querySelector('input').inputMode = 'numeric'; v.hidden = !VALUED.has(c.Kind); const co = field('Cost', 'Gold cost', 'input', 'cost'); co.querySelector('input').inputMode = 'numeric'; a.append(v, co, n);
-  const b = el('div', 'row'), pick = (h, l, name) => { const x = el('label', 'fl'), i = el('select'); for (const [k, t] of l) i.append(new Option(t, k, false, k === c[h])); i.onchange = () => { set(id, { [h]: i.value }); if (h === 'Kind') { v.hidden = !VALUED.has(i.value); hint(); } }; x.append(el('span', '', name), i); return x; };
-  b.append(pick('Kind', Q.kinds.map(k => [k, k]), 'Type'), handBox(id));
-  const t = el('button', 'take'); t.type = 'button'; t.title = 'Back to how it was before your changes'; t.setAttribute('aria-label', t.title); t.innerHTML = SVG(ICON.revert); t.hidden = isNew(id); t.onclick = () => revert(id); const nb = el('button', 'btn notes', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; b.append(nb, t);
-  const x = field('Text', 'What it does', 'textarea', 'text'), y = field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'); x.classList.add('grow'); y.querySelector('textarea').rows = 5; w.append(a, b, x, y);
-  const acts = el('div'); acts.id = 'acts'; for (const [k, title, f] of [['no', 'Delete: mark it to be cut', () => finish('Delete')], ['later', 'Circle back: to the end of the queue', () => finish('')], ['yes', 'Confirm (Ctrl+Enter)', () => finish('Good')]]) { const u = el('button', k); u.type = 'button'; u.title = title; u.setAttribute('aria-label', title); u.innerHTML = SVG(ICON[k], 28); u.onclick = f; acts.append(u); } s.replaceChildren(w, acts); lock(); hint();
+// ----- an open card -------------------------------------------------------------------------------------------------------------------------
+function fields(e, id) {
+  const c = card(id), field = (h, name, tag = 'input', cls = '', ph = '') => { const l = el('label', 'fl'), i = el(tag, cls); l.append(el('span', '', name), i); i.value = c[h] ?? ''; i.placeholder = ph; i.dataset.h = h; i.autocomplete = 'off'; const fit = () => { if (tag === 'textarea') { i.style.height = 'auto'; i.style.height = i.scrollHeight + 2 + 'px'; } }; i.oninput = () => { set(id, { [h]: i.value }); fit(); }; if (tag === 'textarea') requestAnimationFrame(fit); return l; };
+  const a = el('div', 'row'), v = field('Value', 'Value', 'input', 'value', leastUsed(cardsNow().filter(x => live(x) && x.ID !== id))), co = field('Cost', 'Gold cost', 'input', 'cost'), n = field('Name', 'Name', 'input', 'name', 'Leave empty to have it named later'); n.classList.add('wide'); for (const x of [v, co]) x.querySelector('input').inputMode = 'numeric'; v.hidden = !VALUED.has(c.Kind); a.append(v, co, n);
+  const b = el('div', 'row'), x = el('label', 'fl'), i = el('select'); for (const k of Q.kinds) i.append(new Option(k, k, false, k === c.Kind)); i.onchange = () => { set(id, { Kind: i.value }); v.hidden = !VALUED.has(i.value); }; x.append(el('span', '', 'Type'), i); const t = ib('revert', 'Back to how it is in the game', () => revert(id)); t.classList.add('take'); t.hidden = isNew(id); t.disabled = asIs(c); b.append(x, handBox(id), t, ib('no', 'Delete', () => remove(id)), ib('yes', 'Close (Esc)', () => open_(null)));
+  e.append(a, b, field('Text', 'What it does', 'textarea', 'text'), field(CLAR, CLAR, 'textarea', '', 'How it works, if the text leaves a doubt'));
 }
-/** The card as it was before anything was changed here. */
-function revert(id) {
-  const c = card(id), b = BASE.get(id), keys = [...FIELDS, 'Kind', 'Hand'], was = Object.fromEntries(keys.map(h => [h, c[h] ?? ''])); set(id, Object.fromEntries(keys.map(h => [h, b[h]]))); right(); toast('Back to how it was.', false, () => { set(id, was); if (S.at === id) right(); });
+/** The card as it is in the game. */
+function revert(id) { const c = card(id), b = BASE.get(id), keys = [...FIELDS, 'Kind', 'Hand'], was = Object.fromEntries(keys.map(h => [h, c[h] ?? ''])); set(id, Object.fromEntries(keys.map(h => [h, b[h]]))); redraw(id); toast('Back to how it is in the game.', false, () => { set(id, was); redraw(id); }); }
+function drop(id) { delete S.drafts[id]; stale(); keepDrafts(); }
+function remove(id) { const c = card(id); S.at = null; if (isNew(id) && !S.rows.has(id) && blank(c)) { drop(id); return render(true); } set(id, { Status: 'Delete' }); render(true); toast((c.Name || 'The card') + ' is deleted.', false, () => { set(id, { Status: statusOf(c) }); render(true); }); }
+function addNew() {
+  const h = here()[0], id = 'NEW-' + Date.now().toString(36).toUpperCase(); if (S.at) open_(null); S.find = $('#find').value = ''; S.drafts[id] = { ID: id, Hand: COLOR.has(h) ? h : '', Kind: 'Weapon', Place: String(Math.floor(Math.max(...cardsNow().map(c => parseFloat(c.Place) || 0).filter(n => n < 999999))) + 1), Status: 'Update' };
+  stale(); keepDrafts(); S.at = id; if (h && h !== 'Deleted' && here()[1] !== 'Changed') render(); else { S.keep = true; go(COLOR.has(h) ? h : 'All cards'); if (!h) return; } $('.entry.edit .name')?.focus();
 }
 
-// ----- going through them -----------------------------------------------------------------------------------------------------------------
-function show(id) { const was = S.at; S.at = id; if (was && was !== id && isNew(was) && !S.rows.has(was) && blank(card(was))) drop(was); hud(); left(); right(); }
-function drop(id) { delete S.drafts[id]; stale(); keepDrafts(); }
-function finish(status) {
-  const id = S.at; if (!id) return; const c = card(id), l = order(), nx = l[spot(id) + 1]?.id, wasDone = done(c), back = S.after[id]; delete S.after[id];
-  if (status === 'Good' && !asIs(c) && lacking(c).length) { toast('Still needed: ' + lacking(c).join(', ') + '.', true); return; }
-  if (status === 'Good' && !BASE.has(id) && blank(c)) { toast('Write something first, or circle back to it.', true); $('#mine .text').focus(); return; }
-  if (status === '' && !wasDone && l.filter(x => !x.done).length === 1) { toast('This is the last one left.', true); return; }
-  if (status !== 'Good' && isNew(id) && !S.rows.has(id) && blank(c)) { drop(id); S.at = null; return show(back || front()); }
-  if (status) seen.add(id); else seen.delete(id); set(id, status ? { Status: status === 'Good' && !asIs(c) ? 'Changed' : status } : { Status: 'Update', Place: String(Math.floor(Math.max(...all().map(x => x.at))) + 1) }); later(60); show(back && back !== id && BASE.has(back) | S.rows.has(back) | back in S.drafts ? back : wasDone && nx ? nx : front());
-}
-function addNew() {
-  const id = S.at, l = order(), i = id ? spot(id) : l.length, c = id ? card(id) : null; if (id && isNew(id) && blank(c)) { $('#mine .name').focus(); return; } const lo = l[i - 1]?.at ?? 0, hi = id ? l[i].at : lo + 2, to = 'NEW-' + Date.now().toString(36).toUpperCase();
-  S.drafts[to] = { ID: to, Hand: c ? c.Hand : '', Kind: 'Weapon', Place: String((lo + hi) / 2), Status: 'Update' }; if (id) S.after[to] = id; stale(); keepDrafts(); later(60); show(to); $('#mine .name').focus();
-}
 
 // ----- notes: tabs to write anything in. They are rows of the sheet's Words page (ID, Name, Text, Place, Status) -----------------------------
 const N = { rows: new Map(), drafts: {}, at: null, saving: false, scroll: {}, timer: null }, NSTORE = 'enoch-notes-v1', NICON = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
@@ -179,15 +195,17 @@ function startNotes() {
 // ----- settings, and starting -----------------------------------------------------------------------------------------------------------------
 function openSetup() { $('#setUrl').value = S.url; $('#setKey').value = S.key; $('#setMsg').className = 'msg'; $('#setMsg').textContent = ''; $('#setup').showModal(); }
 async function start() {
-  const hb = el('div'); hb.id = 'hands'; hb.title = 'Confirmed cards in each Hand. Neutral cards count in every one.'; for (const [n, bg, fg] of [...HANDS, ['', '', '']]) { const s = el('span', '', n || 'No Hand'); s.dataset.hand = n; s.style.background = bg; s.style.color = fg; s.append(el('b', '', '0')); hb.append(s); } $('#top').append(hb);
-  loadStore(); startNotes(); for (const [k, i] of [['back', 'back'], ['next', 'next'], ['new', 'plus'], ['gear', 'gear']]) { $('#' + k).innerHTML = SVG(ICON[i]); $('#' + k).setAttribute('aria-label', $('#' + k).title); }
-  $('#back').onclick = () => { const i = S.at ? spot(S.at) : order().length; if (i > 0) show(order()[i - 1].id); }; $('#next').onclick = () => { const n = order()[spot(S.at) + 1]; show(n ? n.id : front()); }; $('#new').onclick = addNew; $('#gear').onclick = openSetup; if (window.SHEET_LINK?.sheet) $('#toSheet').href = window.SHEET_LINK.sheet; else $('#toSheet').hidden = true;
+  // the whole page is made here and not in index.html: the browser may still hold an older page for a few minutes after an update
+  $('#top').innerHTML = '<div id="bar"><button class="ib" id="back" type="button" title="Back"></button><h1 id="title"></h1><label id="search"><input id="find" type="search" placeholder="Search" aria-label="Search the cards" autocomplete="off"></label><span id="conn"></span></div>'; $('main').replaceWith(Object.assign(el('main'), { id: 'page' })); const bar = $('#bar');
+  bar.append(Object.assign(ib('no', 'Deleted cards', () => go('Deleted')), { id: 'bin' }), Object.assign(ib('plus', 'New card', addNew, 'New card'), { id: 'new' })); const nb = el('button', 'btn', 'Notes'); nb.type = 'button'; nb.onclick = openNotes; bar.append(nb, ib('gear', 'Settings', openSetup)); $('#search').insertAdjacentHTML('afterbegin', SVG(ICON.search, 16)); $('#back').innerHTML = SVG(ICON.back); $('#back').setAttribute('aria-label', 'Back');
+  loadStore(); startNotes(); $('#back').onclick = () => { if (S.find) { S.find = $('#find').value = ''; S.order = null; if (!here().length) return render(); } go(); }; let ft; $('#find').oninput = () => { clearTimeout(ft); ft = setTimeout(() => { S.find = $('#find').value; S.at = null; render(); }, 120); };
+  addEventListener('hashchange', () => { if (!S.keep) S.at = null; S.order = null; render(); if (S.keep) { S.keep = false; $('.entry.edit .name')?.focus(); } }); if (window.SHEET_LINK?.sheet) $('#toSheet').href = window.SHEET_LINK.sheet; else $('#toSheet').hidden = true;
   $('#setClose').onclick = () => $('#setup').close(); $('#setTest').onclick = async () => { S.url = $('#setUrl').value.trim(); S.key = $('#setKey').value.trim(); if (!/^https:\/\/script\.google\.com\//.test(S.url)) { $('#setMsg').textContent = 'That is not the sheet’s web app link.'; $('#setMsg').className = 'msg bad'; return; } keepDrafts(); await reload(); $('#setMsg').textContent = _conn[1]; };
-  document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || $('#setup').open) return; if ($('#notes').open) { if (e.key.toLowerCase() === 's') { e.preventDefault(); saveNotes(); } return; } if (e.key === 'Enter') { e.preventDefault(); finish('Good'); } else if (e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
-  const [t, nt] = await Promise.all([kept('queue-v3'), kept('notes-v1')]); notesFrom(nt); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); if (t) show(front()); else hud();
-  await reload(); if (!S.at) show(front()); if (dirty().length) save(); if (notesDirty().length) saveNotes();
+  document.addEventListener('keydown', e => { if ($('#setup').open) return; const k = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey; if ($('#notes').open) { if (cmd && k === 's') { e.preventDefault(); saveNotes(); } return; } if (cmd && k === 's') { e.preventDefault(); save(); } else if (cmd && k === 'f') { e.preventDefault(); $('#find').select(); } else if (k === 'escape' && S.at) { document.activeElement?.blur(); open_(null); } });
+  const [t, nt] = await Promise.all([kept('queue-v3'), kept('notes-v1')]); notesFrom(nt); if (t) rows(t); for (const id in S.drafts) if (isNew(id) && !S.rows.has(id) && blank(card(id))) delete S.drafts[id]; stale(); render();
+  await reload(); if (dirty().length) save(); if (notesDirty().length) saveNotes();
   // stay in step with the sheet: a small question every 20 seconds, and everything again only when something in it has changed
-  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''), look = async () => { if (!S.url || S.saving || dirty().length || N.saving || notesDirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
+  const look = async () => { if (!S.url || S.saving || dirty().length || N.saving || notesDirty().length || document.hidden || typing()) return; try { const j = await api(null, '&rev=1'); if (String(j.rev) !== String(S.rev)) { S.touched = false; reload(); } else if (_conn[0] === 'bad') conn('ok', 'Saved'); } catch (e) { conn('bad', 'Can’t reach the sheet'); } }; setInterval(look, 20000); document.addEventListener('visibilitychange', look);
   addEventListener('beforeunload', () => { if (dirty().length || notesDirty().length) { _leaving = true; save(); saveNotes(); } });
 }
 document.addEventListener('DOMContentLoaded', start);
