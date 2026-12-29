@@ -4,7 +4,7 @@
 
 **Sheet:** "Book of Enoch: Content", https://docs.google.com/spreadsheets/d/1_ZZe1wuTrL5pIIkLGX0e3bgVyGp5TAPoJ93rmQeFOIo/edit
 
-One card at a time, 900 in all. Left: the card as the game draws it, which follows what you write, with what its words mean underneath. Right: what is written on it, to keep, change or cut. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
+One card at a time, 910 in all. Left: the card as the game draws it, which follows what you write, with what its words mean underneath. Right: what is written on it, to keep, change or cut. Everything saves a moment after you stop typing. The page opens on the card you are at. `sheet_link.js` holds the link and key, so **anyone with the address can read and edit the sheet**.
 
 - **Thumbs up:** good as is. As soon as you change something it becomes a **check mark:** confirm your changes. Ctrl+Enter does either. **Bin:** mark it to be cut. **Circle arrow:** to the end of the queue. Each goes on to the next card.
 - **Curved arrow:** puts the card back to how it was before you changed anything here.
